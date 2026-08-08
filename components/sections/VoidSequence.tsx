@@ -51,6 +51,28 @@ const proxyUrls = Array.from(
 /** the mapping transition occupies the first 134 of 585 frames */
 const MAPPING_END = 134 / FRAMES; // ≈ 0.229
 
+/* ── THE ASK ─────────────────────────────────────────────────────────────
+   Between the end of the mapping transition (0.229) and the first line of
+   copy (0.46) the void is deliberately empty — a clear stretch to arrive
+   into. But "Continue journey" from the ecosystem lands you at exactly
+   0.229 and stops, so that stretch is also where a visitor sits looking at
+   an empty white frame with no indication that anything is left. Silence and
+   a broken page look identical.
+
+   So the prompt is gated on STILLNESS, not on position. Roll straight
+   through and it never interrupts you. Come to rest anywhere in the empty
+   stretch and it fades up to name the next move — then goes the moment you
+   take it, so it is never on screen when the copy starts arriving. */
+const PROMPT_FROM = MAPPING_END - 0.02;
+const PROMPT_TO = 0.40;                 // safely clear of FIRST (0.46)
+/** how long the page has to be still before the ask appears */
+const PROMPT_STILL_MS = 320;
+/** Progress travelled before the ask is fully gone. 0.022 was one wheel notch:
+ *  it did not fade, it vanished. 0.055 is two or three — the ask visibly starts
+ *  leaving on the first push and is clear by 0.284, well before the first line
+ *  of copy begins fading up (measured: 0.346). */
+const PROMPT_FADE = 0.055;
+
 /* ── COPY ────────────────────────────────────────────────────────────────
    FIVE phrases. Nine was unreadable at any scroll speed — the arithmetic is
    brutal: ~180wpm means twenty seconds buys about sixty words, and no scroll
@@ -118,6 +140,11 @@ export default function VoidSequence() {
   const frameProgress = useRef(0);
   const planesRef = useRef<HTMLDivElement[]>([]);
   const arrivedRef = useRef(false);
+  const promptRef = useRef<HTMLDivElement>(null);
+  /** progress at which the ask armed — the point the fade is measured from */
+  const promptAnchor = useRef<number | null>(null);
+  /** dismissed for this pass; only a trip back above the void re-arms it */
+  const promptSpent = useRef(false);
   const [reduced, setReduced] = useState(false);
 
   useEffect(() => {
@@ -152,7 +179,49 @@ export default function VoidSequence() {
       // ecosystem's z-10 it was swallowing every press on the hub's two exit
       // controls — they rendered, lit up on hover, and did nothing.
       section.style.pointerEvents = armed ? "auto" : "none";
+
+      // back above the void — the pass is over, so the ask is owed again
+      if (!armed && promptSpent.current) {
+        promptSpent.current = false;
+        promptAnchor.current = null;
+        const el = promptRef.current;
+        if (el) { el.dataset.on = "false"; el.style.opacity = "0"; }
+      }
     }
+
+    /* ── THE ASK: arm on stillness, fade on travel ──────────────────────── */
+    let lastP = -1;
+    let stillSince = 0;
+
+    /** driven from the scrub, so the ask leaves at exactly the rate you push */
+    function paintPrompt(p: number) {
+      const el = promptRef.current;
+      if (!el || promptAnchor.current === null) return;
+      const gone = c01(Math.abs(p - promptAnchor.current) / PROMPT_FADE);
+      // eased, so the smallest nudge dims it rather than wiping it
+      el.style.opacity = (1 - Math.pow(gone, 1.5)).toFixed(3);
+      if (gone >= 1) {
+        promptAnchor.current = null;
+        promptSpent.current = true;
+        el.dataset.on = "false";
+      }
+    }
+
+    const askTimer = window.setInterval(() => {
+      const el = promptRef.current;
+      if (!el) return;
+      const p = frameProgress.current;
+      const now = performance.now();
+      if (Math.abs(p - lastP) > 0.0004) { lastP = p; stillSince = now; return; }
+      lastP = p;
+      if (promptSpent.current || promptAnchor.current !== null) return;
+      if (p < PROMPT_FROM || p > PROMPT_TO) return;
+      if (now - stillSince < PROMPT_STILL_MS) return;
+      if (section.getBoundingClientRect().top > 0) return;   // not pinned yet
+      promptAnchor.current = p;
+      el.dataset.on = "true";
+      el.style.opacity = "1";
+    }, 90);
 
     let governor: ReturnType<typeof createScrollGovernor> | null = null;
 
@@ -178,6 +247,7 @@ export default function VoidSequence() {
         onUpdate: (self) => {
           const p = self.progress;
           frameProgress.current = p;
+          paintPrompt(p);
 
           // Fire the handoff from PROGRESS, not from a trigger parked on
           // "bottom bottom". That start lands on the document's final pixel —
@@ -240,7 +310,10 @@ export default function VoidSequence() {
       });
     }, section);
 
-    return () => { governor?.destroy(); ctx.revert(); planes.forEach((p) => p.remove()); };
+    return () => {
+      window.clearInterval(askTimer);
+      governor?.destroy(); ctx.revert(); planes.forEach((p) => p.remove());
+    };
   }, [reduced]);
 
   return (
@@ -281,6 +354,20 @@ export default function VoidSequence() {
             transformStyle: "preserve-3d",
           }}
         />
+
+        {/* THE ASK — dead centre, which is the one place the copy never goes.
+            The outer div carries the scroll-driven exit; the inner one carries
+            the arrival, so the two never fight over `opacity`. */}
+        <div ref={promptRef} className="vs-ask" data-on="false" aria-hidden="true">
+          <span className="vs-ask-in">
+            <span className="vs-ask-line">
+              <span className="vs-ask-rule" data-side="l" />
+              <span className="vs-ask-words">Scroll to continue journey</span>
+              <span className="vs-ask-rule" data-side="r" />
+            </span>
+            <span className="vs-ask-chev" />
+          </span>
+        </div>
       </div>
     </section>
   );

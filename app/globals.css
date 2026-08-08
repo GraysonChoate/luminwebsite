@@ -160,6 +160,75 @@ body {
   .vs-plane{ opacity:1 !important; transform:translate(-50%,-50%) !important; }
 }
 
+/* ── White Void: the ask ─────────────────────────────────────────────────
+   No capsule, no glass, no border. The hero's pill belongs to a dark filmed
+   room; dropped on this soft grey haze it reads as UI pasted over the shot.
+   Here the ask is bare type in the void's own family, sitting between two
+   hairlines that borrow the perspective trails running through the frame.
+   Cosmos on haze, with a white halo so it holds over the brighter passes. */
+.vs-ask{
+  position:absolute; left:50%; top:55%;
+  transform:translate(-50%,-50%);
+  opacity:0; pointer-events:none;
+  will-change:opacity;
+}
+.vs-ask-in{
+  display:inline-flex; flex-direction:column; align-items:center; gap:1.15em;
+  white-space:nowrap;
+  font-family:var(--font-heebo), sans-serif;
+  font-size:clamp(12px,1.12vw,17px);
+  font-weight:700; letter-spacing:.3em; text-transform:uppercase;
+  color:var(--c-cosmos);
+  /* one tight halo, not a wide one. An 18px bloom spread white back OVER the
+     strokes and the whole line read grey against the haze. */
+  text-shadow:0 0 7px rgba(255,255,255,.85);
+}
+.vs-ask[data-on="true"] .vs-ask-in{ animation:vsAskIn .9s cubic-bezier(.2,.7,.3,1) both }
+@keyframes vsAskIn{
+  from{ opacity:0; transform:translateY(9px); letter-spacing:.46em }
+  to  { opacity:1; transform:translateY(0);   letter-spacing:.34em }
+}
+/* Mirrored trails, matching the floor lines that run to the horizon. They are
+   a PAIR because a single rule on the left pushed the words 25px right of
+   frame centre — the assembly was centred, the sentence was not. */
+.vs-ask-line{ display:inline-flex; align-items:center; gap:1.15em }
+/* eats the trailing tracking space so the gap either side of the words is equal */
+.vs-ask-words{ margin-right:-.3em }
+.vs-ask-rule{
+  width:clamp(30px,4.4vw,74px); height:1.5px;
+}
+.vs-ask-rule[data-side="l"]{ background:linear-gradient(90deg, rgba(33,33,33,0), rgba(33,33,33,.85)) }
+.vs-ask-rule[data-side="r"]{ background:linear-gradient(90deg, rgba(33,33,33,.85), rgba(33,33,33,0)) }
+/* the direction of the ask */
+.vs-ask-chev{
+  width:7px; height:7px;
+  border-right:1.8px solid rgba(33,33,33,.9);
+  border-bottom:1.8px solid rgba(33,33,33,.9);
+  transform:rotate(45deg); margin-left:.1em;
+  animation:vsAskNudge 2s ease-in-out infinite;
+}
+@keyframes vsAskNudge{
+  0%,100%{ transform:rotate(45deg) translate(0,0);     opacity:.5 }
+  50%    { transform:rotate(45deg) translate(2px,2px); opacity:1  }
+}
+/* Narrow screens: the flanking rules plus .3em of tracking push the line past
+   375px and `nowrap` would let it run off frame. Drop the rules, tighten the
+   tracking — the words and the chevron carry it on their own. */
+@media (max-width:640px){
+  .vs-ask-rule{ display:none }
+  .vs-ask-line{ gap:0 }
+  .vs-ask-in{ font-size:11px; letter-spacing:.2em; gap:.95em }
+  .vs-ask-words{ margin-right:-.2em }
+  @keyframes vsAskIn{
+    from{ opacity:0; transform:translateY(9px); letter-spacing:.3em }
+    to  { opacity:1; transform:translateY(0);   letter-spacing:.2em }
+  }
+}
+@media (prefers-reduced-motion: reduce){
+  .vs-ask[data-on="true"] .vs-ask-in{ animation:none; opacity:1 }
+  .vs-ask-chev{ animation:none; opacity:.8 }
+}
+
 
 /* ── ecosystem idle controls ────────────────────────────────────────────
    Instrumentation, not buttons. The hologram is the hero here, so these are

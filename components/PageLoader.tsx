@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "@/lib/motion";
+import { timing } from "@/lib/timing";
 
 /**
  * Opening loader (z-999) — plays the "Orb Emerge" clip full-screen on black,
@@ -13,33 +14,34 @@ import { gsap } from "@/lib/motion";
 const MIN_SHOW = 0.8; // seconds — floor before a wheel/touch may skip the emerge
 const MAX_WAIT = 13; // seconds — hard cap even if the clip never fires `ended`
 /**
- * How long the emerge plays before handing over to the hero's orb idle.
+ * ── WHEN THIS HANDS OVER, AND WHAT THAT COSTS ────────────────────────────
+ * The lift time and the dissolve length are `loaderLiftAt` / `loaderFadeMs` in
+ * `lib/timing.ts`, so the `?tune` panel can dial them; the numbers behind the
+ * shipped values are here, with the footage they describe.
  *
- * The clip's own speed is untouched; it simply hands over sooner. The visitor
- * is covered for LIFT_AT plus the 0.7s dissolve below, so the loader is fully
- * out of the way at ~3.7s.
+ * The clip's own speed is untouched — it simply hands over sooner. The visitor
+ * is covered for the lift PLUS the dissolve, so at the shipped 3.0s + 0.7s the
+ * loader is fully out of the way at ~3.7s.
  *
- * ── WHAT THIS COSTS, MEASURED ────────────────────────────────────────────
- * The emerge runs 10.03s and never actually settles — the orb keeps breathing
- * right to the last frame, and its per-frame motion RISES over the clip rather
- * than falling (0.11/255 in the first second, 0.74 in the last). So there is no
- * natural rest point to hand over on, and the cut costs more the earlier it is
- * made. Mean luma difference against the idle loop's first frame:
+ * The emerge runs 10.03s and never actually settles: the orb keeps breathing
+ * right to the last frame, and its per-frame motion RISES across the clip
+ * rather than falling (0.11/255 in the first second, 0.74 in the last). So
+ * there is no natural rest point to hand over on, and the cut costs more the
+ * earlier it is made. Mean luma difference against the idle loop's first frame:
  *
  *      lift at 2.3s   9.77  (3.8%)
- *      lift at 3.0s   8.82  (3.5%)   <- here
+ *      lift at 3.0s   8.82  (3.5%)   <- shipped
  *      lift at 4.0s   8.11  (3.2%)
  *      lift at 8.0s   6.06  (2.4%)   <- previous value
  *
  * The film's SEAM LEDGER holds hard cuts to under 3%, and 3.0s is outside that
  * at 3.5%. It is allowed here because this is NOT a hard cut: the loader
- * dissolves over 0.7s, which is far more forgiving than the instant handoffs
- * that standard was written for. If the step ever reads as a blink, the fix is
+ * dissolves, which is far more forgiving than the instant handoffs that
+ * standard was written for. If the step ever reads as a blink, the fix is
  * either to lengthen the dissolve or to raise the emerge's `playbackRate` so
  * more of the arc plays inside the same three seconds — at rate 2.0 the
  * handoff lands at 2.8%, back inside the ledger's bound.
  */
-const LIFT_AT = 3.0;
 
 export default function PageLoader() {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -83,7 +85,7 @@ export default function PageLoader() {
       }
       gsap.to(rootRef.current, {
         autoAlpha: 0,
-        duration: 0.7,
+        duration: timing().loaderFadeMs / 1000,
         ease: "power2.inOut",
         onComplete: () => setDone(true),
       });
@@ -92,7 +94,7 @@ export default function PageLoader() {
     const onEnded = () => release();
     v?.addEventListener("ended", onEnded);
 
-    const liftTimer = setTimeout(release, LIFT_AT * 1000);
+    const liftTimer = setTimeout(release, timing().loaderLiftAt * 1000);
     const maxTimer = setTimeout(release, MAX_WAIT * 1000);
     const onIntent = () => {
       if ((performance.now() - start) / 1000 >= MIN_SHOW) release();

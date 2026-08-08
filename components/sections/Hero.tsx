@@ -278,6 +278,15 @@ export default function Hero() {
     };
   }, []);
 
+  /* Broadcast where the film is, for the `?tune` panel's readout. One event
+     from one place beats threading state through the stepper's callbacks, and
+     with no listener attached this is a no-op. */
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent("lumin:filmstate", { detail: { stop: sceneIdx, resting } }),
+    );
+  }, [sceneIdx, resting]);
+
   useLayoutEffect(() => {
     const el = briefRef.current;
     if (!el) { setBriefH(0); return; }

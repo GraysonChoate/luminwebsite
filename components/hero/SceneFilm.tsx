@@ -2,6 +2,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { STOPS, EXIT_CLIP, clipSrc, FPS, ORB_IDLE, handoffFrame } from "@/lib/heroFilm";
+import { timing } from "@/lib/timing";
 
 /**
  * THE HERO FILM PLAYER — one continuous movie with interactive dwell points.
@@ -210,8 +211,9 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
   };
 
   /** how long the arrival ramp runs. Short enough to read as a settle rather
-   *  than a dissolve; long enough that the step stops registering as a cut. */
-  const ARRIVAL_FADE_MS = 170;
+   *  than a dissolve; long enough that the step stops registering as a cut.
+   *  Read per arrival so the `?tune` panel can dial it live. */
+  const arrivalFadeMs = () => timing().arrivalFadeMs;
 
   const applyFocal = (pct: number) => {
     focalNow.current = pct;
@@ -277,7 +279,7 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
     back.currentTime = 0;
     safePlay(back);
     applyFocal(focalOf(idx));
-    swap(ARRIVAL_FADE_MS);
+    swap(arrivalFadeMs());
     onIdleStart(idx);
     warmFor(idx);
   };

@@ -1,5 +1,6 @@
 import { gsap, ScrollTrigger } from "@/lib/motion";
 import { getLenis } from "@/components/SmoothScroll";
+import { timing } from "@/lib/timing";
 
 /**
  * SCENE STEPPER — one gesture, one scene. Nothing banks.
@@ -76,7 +77,7 @@ const KEYS_BACK = new Set(["ArrowUp", "PageUp"]);
  * A long quiet threshold on its own would freeze anyone who never pauses;
  * SUSTAIN_MS below is what makes it safe.
  */
-const QUIET_MS = 320;
+const QUIET_MS = () => timing().quietMs;
 /**
  * …unless input has been arriving without a break for this long, which is the
  * escape hatch for a visitor who simply never lifts their fingers.
@@ -89,14 +90,14 @@ const QUIET_MS = 320;
  * flick, and the travel has already eaten part of it before we start counting,
  * so a tail can never sustain this. A hand still moving passes it every time.
  */
-const SUSTAIN_MS = 2600;
+const SUSTAIN_MS = () => timing().sustainMs;
 /** once armed, this much push is a gesture */
-const MIN_PUSH = 25;
+const MIN_PUSH = () => timing().minPush;
 
 export function createSceneStepper({
   section, anchors, totalFrames, onDepart, onArrive, onExit, onPark, onHeadingTo,
   travel, legSeconds,
-  framesPerSec = 24, settleMs = 420,
+  framesPerSec = 24, settleMs,
 }: {
   section: HTMLElement;
   /** the resting points, in section-progress space (0..1), ascending */
@@ -211,7 +212,7 @@ export function createSceneStepper({
     pushed = 0;
     sustainFrom = 0;
     window.clearTimeout(quietT);
-    quietT = window.setTimeout(() => { armed = true; pushed = 0; sustainFrom = 0; }, QUIET_MS);
+    quietT = window.setTimeout(() => { armed = true; pushed = 0; sustainFrom = 0; }, QUIET_MS());
   }
 
   function record(dy: number) {
@@ -221,10 +222,10 @@ export function createSceneStepper({
     const now = performance.now();
     if (!sustainFrom) sustainFrom = now;
     pushed += dy;
-    if (!armed && now - sustainFrom >= SUSTAIN_MS) armed = true;
+    if (!armed && now - sustainFrom >= SUSTAIN_MS()) armed = true;
     window.clearTimeout(quietT);
-    quietT = window.setTimeout(() => { armed = true; pushed = 0; sustainFrom = 0; }, QUIET_MS);
-    if (armed && Math.abs(pushed) >= MIN_PUSH) step(Math.sign(pushed));
+    quietT = window.setTimeout(() => { armed = true; pushed = 0; sustainFrom = 0; }, QUIET_MS());
+    if (armed && Math.abs(pushed) >= MIN_PUSH()) step(Math.sign(pushed));
   }
 
   async function step(dir: number) {
@@ -288,7 +289,7 @@ export function createSceneStepper({
     // popping it early made it slide into view instead of appearing out of the
     // thing it points at.
     onPark?.(next);
-    settleT = window.setTimeout(() => onArrive(next), settleMs);
+    settleT = window.setTimeout(() => onArrive(next), settleMs ?? timing().settleMs);
     disarm();
   }
 
@@ -388,7 +389,7 @@ export function createSceneStepper({
       ScrollTrigger.update();
       onPark?.(i);
       window.clearTimeout(settleT);
-      settleT = window.setTimeout(() => onArrive(i), settleMs);
+      settleT = window.setTimeout(() => onArrive(i), settleMs ?? timing().settleMs);
       disarm();
     },
     destroy() {

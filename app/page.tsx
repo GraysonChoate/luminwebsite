@@ -5,6 +5,7 @@ import Hero from "@/components/sections/Hero";
 import EcosystemSequence from "@/components/sections/EcosystemSequence";
 import VoidSequence from "@/components/sections/VoidSequence";
 import LaunchpadCTA from "@/components/sections/LaunchpadCTA";
+import TimingTuner from "@/components/dev/TimingTuner";
 
 /**
  * Page flow: the page opens DIRECTLY on the scroll-journey hero (loader
@@ -33,6 +34,8 @@ export default function Home() {
         <VoidSequence />
       </main>
       <LaunchpadCTA />
+      {/* renders nothing unless the URL carries ?tune */}
+      <TimingTuner />
     </>
   );
 }

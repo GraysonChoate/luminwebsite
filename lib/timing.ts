@@ -1,0 +1,160 @@
+/**
+ * EVERY TIMING NUMBER IN THE JOURNEY, IN ONE PLACE AND ADJUSTABLE AT RUNTIME.
+ *
+ * The values below used to be four separate sets of module constants — the
+ * loader's lift, the player's arrival fade, the stepper's gesture thresholds and
+ * the per-clip handoff frames. Each was reachable only by editing its file and
+ * waiting for a rebuild, which is a poor way to dial a sequence you have to
+ * WATCH to judge.
+ *
+ * So they are read through here instead, at the point of use rather than at
+ * module load, and `TimingTuner` (mounted on `?tune`) writes to the same store.
+ * Nothing about the defaults changed; this only made them reachable.
+ *
+ * ── THE DEFAULTS ARE STILL THE SOURCE OF TRUTH ───────────────────────────
+ * Overrides live in localStorage and are a DEV instrument, not configuration.
+ * A visitor who has never opened the tuner gets exactly the constants below.
+ * When a value is dialled in, copy it back into this file — the tuner's "Copy
+ * config" button emits it paste-ready — rather than leaving it in a browser.
+ */
+
+export type Timing = {
+  /** seconds the opening emerge plays before handing to the orb idle */
+  loaderLiftAt: number;
+  /** milliseconds the loader takes to dissolve away once it lifts */
+  loaderFadeMs: number;
+  /** the transition-to-idle ramp at the end of every leg */
+  arrivalFadeMs: number;
+  /** delay between a stop parking and its product brief appearing */
+  settleMs: number;
+  /** input must stop this long before a new gesture counts */
+  quietMs: number;
+  /** …unless it has been arriving unbroken for this long */
+  sustainMs: number;
+  /** once armed, this much push is a gesture */
+  minPush: number;
+};
+
+/** Shipped values. Editing these changes the site; the tuner does not. */
+export const TIMING_DEFAULTS: Timing = {
+  loaderLiftAt: 3.0,
+  loaderFadeMs: 700,
+  arrivalFadeMs: 170,
+  settleMs: 420,
+  quietMs: 320,
+  sustainMs: 2600,
+  minPush: 25,
+};
+
+/**
+ * Per-clip handoff overrides, keyed by filename.
+ *
+ * `undefined` (absent) means "use the HANDOFF_FRAME table in heroFilm.ts".
+ * `null` means "play this clip to its last frame". A number is the frame to
+ * hand over on. Kept separate from the scalars above because the table it
+ * overrides lives with the footage it describes.
+ */
+export type HandoffOverrides = Record<string, number | null>;
+
+const KEY = "lumin:timing";
+
+type Store = { timing: Timing; handoff: HandoffOverrides };
+
+let store: Store = { timing: { ...TIMING_DEFAULTS }, handoff: {} };
+let loaded = false;
+const listeners = new Set<() => void>();
+
+/** Read persisted overrides once, lazily, and never on the server. */
+function hydrate() {
+  if (loaded || typeof window === "undefined") return;
+  loaded = true;
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Partial<Store>;
+    // Merge rather than replace: a stored blob written by an older build must
+    // not be able to delete a key that has since been added to the defaults.
+    store = {
+      timing: { ...TIMING_DEFAULTS, ...(parsed.timing ?? {}) },
+      handoff: { ...(parsed.handoff ?? {}) },
+    };
+  } catch {
+    /* malformed or unavailable — the defaults are already in place */
+  }
+}
+
+function persist() {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(KEY, JSON.stringify(store));
+  } catch {
+    /* private mode: the session still works, it just will not survive reload */
+  }
+}
+
+function emit() {
+  listeners.forEach((fn) => fn());
+}
+
+/** The live values. Call this AT THE POINT OF USE, never at module load. */
+export function timing(): Timing {
+  hydrate();
+  return store.timing;
+}
+
+/** The live handoff override for a clip, or `undefined` if it has none. */
+export function handoffOverride(file: string): number | null | undefined {
+  hydrate();
+  return Object.prototype.hasOwnProperty.call(store.handoff, file)
+    ? store.handoff[file]
+    : undefined;
+}
+
+export function allHandoffOverrides(): HandoffOverrides {
+  hydrate();
+  return { ...store.handoff };
+}
+
+export function setTiming(patch: Partial<Timing>) {
+  hydrate();
+  store = { ...store, timing: { ...store.timing, ...patch } };
+  persist();
+  emit();
+}
+
+/** Pass `undefined` to drop the override and fall back to the shipped table. */
+export function setHandoff(file: string, frame: number | null | undefined) {
+  hydrate();
+  const next = { ...store.handoff };
+  if (frame === undefined) delete next[file];
+  else next[file] = frame;
+  store = { ...store, handoff: next };
+  persist();
+  emit();
+}
+
+export function resetTiming() {
+  store = { timing: { ...TIMING_DEFAULTS }, handoff: {} };
+  persist();
+  emit();
+}
+
+/** True when any value differs from what the site ships with. */
+export function isOverridden(): boolean {
+  hydrate();
+  if (Object.keys(store.handoff).length) return true;
+  return (Object.keys(TIMING_DEFAULTS) as (keyof Timing)[]).some(
+    (k) => store.timing[k] !== TIMING_DEFAULTS[k],
+  );
+}
+
+export function subscribeTiming(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** The tuner is opt-in per page load and leaves no trace when absent. */
+export function isTuning(): boolean {
+  if (typeof window === "undefined") return false;
+  return new URLSearchParams(window.location.search).has("tune");
+}

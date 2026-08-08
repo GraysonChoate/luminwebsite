@@ -1,0 +1,233 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { STOPS, EXIT_CLIP, FPS, handoffFrame } from "@/lib/heroFilm";
+import {
+  TIMING_DEFAULTS, allHandoffOverrides, isOverridden, isTuning,
+  resetTiming, setHandoff, setTiming, subscribeTiming, timing, type Timing,
+} from "@/lib/timing";
+
+/**
+ * TIMING TUNER — append `?tune` to the URL to reveal (e.g. `/?tune`).
+ *
+ * Dials the whole sequence live while watching it, which is the only way to
+ * judge pacing. Renders NOTHING without the flag, so production is untouched
+ * whether or not this file ships.
+ *
+ * ── WHAT IS ADJUSTABLE AND WHEN IT TAKES EFFECT ──────────────────────────
+ * Everything here writes to `lib/timing.ts`, which every consumer reads at the
+ * point of use rather than at module load. So:
+ *
+ *   · LEG TRAVEL applies to the next leg you scroll — no reload.
+ *   · ARRIVAL and GESTURE values apply immediately.
+ *   · OPENING values need a reload, because the loader runs once per load and
+ *     has already read them by the time you can see the panel.
+ *
+ * Values persist in localStorage so a reload keeps your work. They are a DEV
+ * instrument, not configuration: when a number is right, press "Copy config"
+ * and paste it back into the source. A visitor who never opens this gets the
+ * shipped defaults exactly.
+ */
+
+type Leg = { file: string; frames: number; label: string };
+
+/** every transition the player can run, in journey order */
+const LEGS: Leg[] = [
+  ...STOPS.map((s, i) => ({
+    file: s.inbound,
+    frames: s.inboundFrames,
+    label: `${i === 0 ? "orb" : STOPS[i - 1].id} → ${s.id}`,
+  })),
+  {
+    file: EXIT_CLIP.file,
+    frames: EXIT_CLIP.frames,
+    label: `${STOPS[STOPS.length - 1].id} → ecosystem`,
+  },
+];
+
+const SCALARS: { key: keyof Timing; label: string; step: number; unit: string; group: string }[] = [
+  { key: "loaderLiftAt", label: "Emerge plays for", step: 0.1, unit: "s", group: "opening" },
+  { key: "loaderFadeMs", label: "Then dissolves over", step: 25, unit: "ms", group: "opening" },
+  { key: "settleMs", label: "Brief appears after", step: 20, unit: "ms", group: "arrival" },
+  { key: "arrivalFadeMs", label: "Idle ramps in over", step: 10, unit: "ms", group: "arrival" },
+  { key: "quietMs", label: "Quiet before re-arm", step: 20, unit: "ms", group: "gesture" },
+  { key: "sustainMs", label: "Unbroken input arms at", step: 100, unit: "ms", group: "gesture" },
+  { key: "minPush", label: "Push that counts", step: 5, unit: "px", group: "gesture" },
+];
+
+export default function TimingTuner() {
+  // Read the flag in an effect, never during render: the server has no URL and
+  // deciding this at render time would be a hydration mismatch.
+  const [on, setOn] = useState(false);
+  const [hidden, setHidden] = useState(false);
+  const [, force] = useState(0);
+  const [film, setFilm] = useState<{ stop: number; resting: boolean }>({ stop: -1, resting: false });
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => setOn(isTuning()), []);
+  useEffect(() => subscribeTiming(() => force((n) => n + 1)), []);
+  useEffect(() => {
+    const h = (e: Event) => setFilm((e as CustomEvent).detail);
+    window.addEventListener("lumin:filmstate", h);
+    return () => window.removeEventListener("lumin:filmstate", h);
+  }, []);
+
+  const t = on ? timing() : TIMING_DEFAULTS;
+  // Read straight through on every render rather than memoising. The store is
+  // the source of truth and a re-render is exactly when it may have changed;
+  // any dependency list here is a way to show a stale marker.
+  const overrides = on ? allHandoffOverrides() : {};
+
+  /** Park the film on a stop without scrolling there — the hash path already
+   *  does exactly this, and Hero is listening for it. */
+  const jump = useCallback((id: string | null) => {
+    if (id === null) { window.location.href = window.location.pathname + "?tune"; return; }
+    window.history.replaceState(null, "", `${window.location.pathname}?tune#product-${id}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }, []);
+
+  const copy = useCallback(() => {
+    const cur = timing();
+    const ov = allHandoffOverrides();
+    const scalars = (Object.keys(TIMING_DEFAULTS) as (keyof Timing)[])
+      .map((k) => `  ${k}: ${cur[k]},${cur[k] !== TIMING_DEFAULTS[k] ? `   // was ${TIMING_DEFAULTS[k]}` : ""}`)
+      .join("\n");
+    const legs = Object.keys(ov).length
+      ? Object.entries(ov)
+          .map(([f, v]) => `  ${JSON.stringify(f)}: ${v === null ? "null" : v},`)
+          .join("\n")
+      : "  // (no leg overrides)";
+    const out =
+      `// lib/timing.ts — TIMING_DEFAULTS\n${scalars}\n\n` +
+      `// lib/heroFilm.ts — HANDOFF_FRAME (merge these in)\n${legs}`;
+    navigator.clipboard?.writeText(out).catch(() => {});
+    console.log(out);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1300);
+  }, []);
+
+  if (!on || hidden) return null;
+
+  const num = (v: number, onSet: (n: number) => void, step: number, min = 0) => (
+    <input
+      type="number" value={v} step={step} min={min}
+      onChange={(e) => { const n = parseFloat(e.target.value); if (!isNaN(n)) onSet(n); }}
+    />
+  );
+
+  const stopName = film.stop >= 0 ? STOPS[film.stop].id : "orb";
+
+  return (
+    <div
+      id="lumin-tuner"
+      /* The stepper blocks wheel on window and reads Arrow/Space/PageUp-Down as
+         gestures. Without stopping both here, scrolling over the panel steps the
+         film and typing "2" into a number field jumps a scene. */
+      onWheel={(e) => e.stopPropagation()}
+      onKeyDown={(e) => e.stopPropagation()}
+      onTouchMove={(e) => e.stopPropagation()}
+    >
+      <style>{`
+        #lumin-tuner{position:fixed;top:64px;right:12px;z-index:99999;width:296px;max-height:calc(100vh - 96px);
+          overflow-y:auto;background:rgba(12,14,22,.94);color:#e9ecf5;
+          font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;padding:12px 12px 14px;
+          border:1px solid rgba(82,112,255,.28);border-radius:10px;
+          box-shadow:0 12px 40px rgba(0,0,0,.6);backdrop-filter:blur(10px);}
+        #lumin-tuner h4{margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+          color:#5270FF;display:flex;justify-content:space-between;align-items:center;}
+        #lumin-tuner .grp{margin:12px 0 4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d859c;}
+        #lumin-tuner label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0;}
+        #lumin-tuner label>span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9da;}
+        #lumin-tuner input[type=number]{width:64px;background:#080a10;color:#e9ecf5;border:1px solid #2a3049;
+          border-radius:5px;padding:3px 5px;font:inherit;text-align:right;}
+        #lumin-tuner input[type=number]:focus{outline:none;border-color:#5270FF;}
+        #lumin-tuner input.ovr{border-color:#5270FF;color:#a9baff;}
+        #lumin-tuner .u{color:#6b7288;width:20px;font-size:10px;}
+        #lumin-tuner .jump{display:flex;flex-wrap:wrap;gap:3px;}
+        #lumin-tuner .jump button{background:#141827;color:#c3c9da;border:1px solid #2a3049;border-radius:4px;
+          padding:3px 6px;font:inherit;font-size:10px;cursor:pointer;}
+        #lumin-tuner .jump button:hover{border-color:#5270FF;color:#fff;}
+        #lumin-tuner .jump button.at{background:#5270FF;color:#0a0c14;border-color:#5270FF;font-weight:700;}
+        #lumin-tuner .rd{margin-top:10px;padding-top:9px;border-top:1px solid #232840;color:#9aa2bb;font-size:11px;}
+        #lumin-tuner .row{display:flex;gap:6px;margin-top:9px;}
+        #lumin-tuner button.act{flex:1;background:#5270FF;color:#0a0c14;border:0;border-radius:6px;padding:6px;
+          font:inherit;font-weight:700;cursor:pointer;}
+        #lumin-tuner button.ghost{background:transparent;color:#9aa2bb;border:1px solid #2a3049;}
+        #lumin-tuner .x{cursor:pointer;color:#7d859c;font-weight:400;font-size:11px;}
+      `}</style>
+
+      <h4>
+        Timing tuner
+        <span className="x" onClick={() => setHidden(true)}>hide ✕</span>
+      </h4>
+
+      <div className="grp">Jump to a stop</div>
+      <div className="jump">
+        <button className={film.stop < 0 ? "at" : ""} onClick={() => jump(null)}>orb</button>
+        {STOPS.map((s, i) => (
+          <button key={s.id} className={film.stop === i ? "at" : ""} onClick={() => jump(s.id)}>
+            {s.id}
+          </button>
+        ))}
+      </div>
+
+      <div className="grp">Leg travel (s) — blank restores default</div>
+      {LEGS.map((leg) => {
+        const cur = handoffFrame(leg.file, leg.frames);
+        const isOvr = Object.prototype.hasOwnProperty.call(overrides, leg.file);
+        const maxS = leg.frames / FPS;
+        return (
+          <label key={leg.file} title={`${leg.file} — max ${maxS.toFixed(2)}s (${leg.frames}f)`}>
+            <span>{leg.label}</span>
+            <input
+              className={isOvr ? "ovr" : ""}
+              type="number" step={0.05} min={0.1} max={maxS}
+              value={(cur / FPS).toFixed(2)}
+              onChange={(e) => {
+                if (e.target.value === "") { setHandoff(leg.file, undefined); return; }
+                const s = parseFloat(e.target.value);
+                if (isNaN(s)) return;
+                const f = Math.max(1, Math.min(leg.frames, Math.round(s * FPS)));
+                // landing on the clip's own end IS "play to the end"
+                setHandoff(leg.file, f >= leg.frames ? null : f);
+              }}
+            />
+            <b className="u">{maxS.toFixed(1)}</b>
+          </label>
+        );
+      })}
+
+      {(["arrival", "gesture", "opening"] as const).map((g) => (
+        <div key={g}>
+          <div className="grp">
+            {g === "arrival" ? "On arrival" : g === "gesture" ? "Gesture feel" : "Opening"}
+            {g === "opening" ? " — needs reload" : ""}
+          </div>
+          {SCALARS.filter((s) => s.group === g).map((s) => (
+            <label key={s.key}>
+              <span>{s.label}</span>
+              {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+              <b className="u">{s.unit}</b>
+            </label>
+          ))}
+        </div>
+      ))}
+
+      <div className="rd">
+        at <b style={{ color: "#5270FF" }}>{stopName}</b>
+        {film.stop >= 0 ? ` · stop ${film.stop}` : ""} · {film.resting ? "resting" : "travelling"}
+        {isOverridden() ? " · modified" : " · defaults"}
+      </div>
+
+      <div className="row">
+        <button className="act" onClick={copy}>{copied ? "Copied ✓" : "Copy config"}</button>
+        <button className="act ghost" onClick={() => window.location.reload()}>Reload</button>
+      </div>
+      <div className="row">
+        <button className="act ghost" onClick={() => { resetTiming(); force((n) => n + 1); }}>
+          Reset to shipped defaults
+        </button>
+      </div>
+    </div>
+  );
+}

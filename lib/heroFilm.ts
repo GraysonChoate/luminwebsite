@@ -1,4 +1,5 @@
 import MANIFEST from "@/lib/sequence-manifest.json";
+import { handoffOverride } from "@/lib/timing";
 
 /**
  * THE APPROVED HERO FILM — sequence data.
@@ -366,9 +367,14 @@ export const HANDOFF_FRAME: Record<string, number | null> = {
   // Left alone: that section is out of scope.
 };
 
-/** the frame a transition should hand over on — its dead tail, or its end */
-export const handoffFrame = (file: string, frames: number) =>
-  HANDOFF_FRAME[file] ?? frames;
+/** the frame a transition should hand over on — its dead tail, or its end.
+ *  A runtime override from the `?tune` panel wins over the table above; with the
+ *  panel untouched this is exactly `HANDOFF_FRAME[file] ?? frames`. */
+export const handoffFrame = (file: string, frames: number) => {
+  const override = handoffOverride(file);
+  if (override !== undefined) return override ?? frames;
+  return HANDOFF_FRAME[file] ?? frames;
+};
 
 /** travel time for a leg, in seconds, from the clip's own frame count */
 export const legSeconds = (frames: number) => frames / FPS;

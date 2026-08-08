@@ -383,6 +383,23 @@ export const legSeconds = (frames: number) => frames / FPS;
  * uses the identical atomic swap as all the others, rather than a separate
  * layer that has to be timed against the film.
  */
+/**
+ * ── THIS FILE IS TRIMMED FOR THE LOOP. DO NOT RE-EXPORT IT WHOLE. ────────
+ * The delivered clip was 121 frames (4.03s) and did NOT wrap: its end state
+ * never returned to its start, so `loop` jumped every four seconds. Measured as
+ * mean luma difference, the wrap was 6.23/255 against a median frame-to-frame
+ * step of 0.87 — a seam seven times larger than the motion it interrupted,
+ * which is the "hitch" it was reported as.
+ *
+ * Scanning every (start, end) pair in the clip found one that genuinely closes:
+ * frames 29..120, kept here as a 92-frame 3.07s loop with a wrap of 0.41 — HALF
+ * a normal frame step, i.e. the wrap now moves less than the animation does. The
+ * fix is entirely in the head: the last frame was always a fine loop point, the
+ * first 29 frames were the part that did not belong to the cycle.
+ *
+ * Re-exporting from the original source will reintroduce the hitch. Re-trim to
+ * 29..120, or re-scan for the closing pair if the source is ever re-rendered.
+ */
 export const ORB_IDLE = "/media/orb-stationary.mp4";
 
 /** web derivative paths. The 4K masters are never referenced by the app. */

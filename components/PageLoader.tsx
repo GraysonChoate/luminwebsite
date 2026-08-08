@@ -29,22 +29,37 @@ export default function PageLoader() {
    * SKIP THE OPENING WHEN THE VISITOR ASKED FOR SOMEWHERE ELSE.
    *
    * This loader sits at z-[999], above everything, and plays the orb-emerge
-   * clip on every load. That is right for arriving at the film's start — and
-   * wrong for a deep link: returning from a product page to `#ecosystem` or to
-   * `#product-<stop>` made the visitor sit through the whole opening before
-   * being taken where the link said. The sections below cover their own
-   * arrivals, but their covers are BENEATH this one, so nothing they did could
-   * help. Deep links start already-lifted.
+   * clip on every load. That is right for arriving at the film's start and
+   * wrong for a deep link, where the visitor asked for a specific place.
+   *
+   * ── THE BLACK SCREEN, AND WHY IT LOOKED LIKE EVERYTHING ELSE ───────────
+   * The first version of this decided with `useState(deepLink)`, where
+   * `deepLink` was computed during render and guarded with
+   * `typeof window !== "undefined"`. During the static prerender that guard is
+   * false, so the SERVER state was `done: false` — and on hydration React keeps
+   * the server's initial state. Nothing ever called `setDone(true)`, so on
+   * every deep link this opaque near-black panel stayed up FOREVER.
+   *
+   * That single fault produced every symptom reported: a black screen on "Back
+   * to the gym" (the film underneath was playing correctly the whole time,
+   * verified — right clip, readyState 4, brief mounted, correct scroll), and
+   * "Continue journey does nothing" (a full-screen layer at z-999 swallows
+   * every click). Refreshing appeared to fix it only because the hash had
+   * already been consumed, so the reload took the normal path.
+   *
+   * It survived several passing test runs because those probes only looked for
+   * covers at z-index 300 — our own — and never at 999. Decide in an EFFECT,
+   * where the client is the only thing that computes it, and set the state
+   * explicitly rather than leaning on an initial value that hydration owns.
    */
-  const deepLink =
-    typeof window !== "undefined" && /^#(ecosystem|product-|cta|schedule)/.test(window.location.hash);
-  const [done, setDone] = useState(deepLink);
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
+    const deepLink = /^#(ecosystem|product-|cta|schedule)/.test(window.location.hash);
     if (deepLink) {
-      // downstream still needs the signal it waits on
       (window as unknown as { __luminEmergeDone?: boolean }).__luminEmergeDone = true;
       window.dispatchEvent(new Event("lumin:emergeDone"));
+      setDone(true);                     // ← the line whose absence was the bug
       return;
     }
     const v = videoRef.current;
@@ -87,7 +102,7 @@ export default function PageLoader() {
       clearTimeout(liftTimer);
       clearTimeout(maxTimer);
     };
-  }, [deepLink]);
+  }, []);
 
   // if the clip fails to decode, don't hold the page — drop after the floor
   useEffect(() => {

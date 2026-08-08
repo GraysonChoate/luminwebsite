@@ -1032,9 +1032,18 @@ export default function EcosystemSequence() {
         </div>
 
         {/* Exit controls, not a scroll hint. They appear only once the
-            activation has finished and the lock is released. */}
+            activation has finished and the lock is released.
+
+            z-[6], ABOVE the node HUD at z-[4]. These sat at z-[3] and worked
+            for as long as the HUD above them was entirely pointer-events:none.
+            Adding the suite hover zone inside that HUD — which must accept
+            pointer events to know which half you are over — put a full-bleed
+            interactive layer on top of these buttons, so a real mouse click
+            landed on the zone and "Continue journey" appeared dead. Nothing
+            about the handlers was wrong, which is why programmatic clicks in
+            testing kept passing: `.click()` bypasses hit-testing entirely. */}
         <div
-          className="absolute inset-x-0 bottom-10 z-[3] flex items-center justify-center gap-5 px-6"
+          className="absolute inset-x-0 bottom-10 z-[6] flex items-center justify-center gap-5 px-6"
           style={{
             opacity: cueOn ? 1 : 0,
             pointerEvents: cueOn ? "auto" : "none",

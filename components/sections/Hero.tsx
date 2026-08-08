@@ -80,6 +80,23 @@ export default function Hero() {
    *  owns the parked frame, exactly as before. */
   const [legCaption, setLegCaption] = useState<string | null>(null);
   const [openingDone, setOpeningDone] = useState(false);
+  /**
+   * THE OPENING ORB IS A REST STATE, AND IT NEEDS THE PROMPT MOST.
+   *
+   * Every stop announces itself through the stepper's `onArrive`, which is what
+   * `resting` is keyed off. The orb has no arrival to announce — the film is
+   * parked there from the first frame, before any gesture exists — so the one
+   * screen where the visitor has been told nothing at all was the one screen
+   * with no "Scroll to continue" on it. A film that will not move until it is
+   * asked is indistinguishable from a page that has frozen, which is the exact
+   * reason the prompt is load-bearing at every other stop.
+   *
+   * This tracks it off the PLAYER rather than the scroll: `onIdleStart(-1)`
+   * fires whenever the orb idle begins looping, both on the first park and on
+   * a step back up to it. The scroll cannot report the second case — landing on
+   * `section.offsetTop` disengages the stepper before it can say anything.
+   */
+  const [orbResting, setOrbResting] = useState(false);
   /** Arriving at /#product-<stop> is a real page load. The film must not play
    *  its opening on the way to the scene the visitor asked for. */
   const [stopCover, setStopCover] = useState(false);
@@ -124,6 +141,7 @@ export default function Hero() {
     else window.addEventListener("lumin:emergeDone", onEmerge, { once: true });
     return () => window.removeEventListener("lumin:emergeDone", onEmerge);
   }, []);
+
 
   useEffect(() => {
     const section = sectionRef.current!;
@@ -182,6 +200,7 @@ export default function Hero() {
         }
       },
       onDepart: (dir, to) => {
+        setOrbResting(false);
         setSceneIdx(-1);
         setResting(false);
         const t = typeof to === "number" && to >= 0 && to < STOPS.length ? CAPTIONS[STOPS[to].id] : undefined;
@@ -189,7 +208,7 @@ export default function Hero() {
       },
       onPark: () => { setLegCaption(null); },
       onArrive: (i) => { setSceneIdx(i); setResting(true); },
-      onExit: () => { setSceneIdx(-1); setResting(false); setLegCaption(null); },
+      onExit: () => { setOrbResting(false); setSceneIdx(-1); setResting(false); setLegCaption(null); },
     });
     stepperRef.current = stepper;
 
@@ -297,6 +316,13 @@ export default function Hero() {
     return () => ro.disconnect();
   }, [sceneIdx, vp.w, vp.h]);
 
+  /* The film is at rest and asking to be moved: parked on a stop and settled,
+     or sitting on the opening orb with the loader out of the way. The
+     `openingDone` half matters — the prompt lives at z-6 and the loader at
+     z-999, so without it the prompt would simply be revealed already-on rather
+     than fading in with the scene it belongs to. */
+  const prompted = resting || (orbResting && openingDone);
+
   const stop = sceneIdx >= 0 ? STOPS[sceneIdx] : undefined;
   const nodes: NodeAnchor[] = stop ? NODES[stop.id] ?? [] : [];
   const paired = nodes.length > 1;
@@ -371,9 +397,12 @@ export default function Hero() {
           ref={filmRef}
           tier={tier}
           /* The idle is ALREADY running when this fires. Nothing here can delay
-             it: the brief's own entrance is gated behind the stepper's settle,
-             which happens later and independently. */
-          onIdleStart={() => {}}
+             it: a stop's brief is gated behind the stepper's settle, which
+             happens later and independently.
+             The ORB is the exception, and the only thing this reports. It has
+             no brief to wait for and no arrival of its own, so the moment its
+             idle loops is the moment it is at rest. */
+          onIdleStart={(idx) => setOrbResting(idx < 0)}
         />
 
         {/* ── PRODUCT BRIEFS ───────────────────────────────────────────────
@@ -496,11 +525,11 @@ export default function Hero() {
                page that has frozen. Briefs are clamped clear of this band. */}
         <div className="pointer-events-none absolute inset-x-0 bottom-[5vh] z-[6] flex justify-center"
           style={{
-            opacity: resting ? 1 : 0,
-            transform: resting ? "translateY(0)" : "translateY(8px)",
+            opacity: prompted ? 1 : 0,
+            transform: prompted ? "translateY(0)" : "translateY(8px)",
             transition: "opacity .45s ease, transform .45s ease",
           }}
-          aria-hidden={!resting}>
+          aria-hidden={!prompted}>
           <span className="hero-continue font-nav">
             Scroll to continue
             <i className="hero-continue-chev" aria-hidden="true" />

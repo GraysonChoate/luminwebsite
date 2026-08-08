@@ -282,7 +282,14 @@ export function createSceneStepper({
     restY = toY;
     travelling = false;
     if (next > last) { disengage(); onExit(); return; }
-    if (next < 0) { disarm(); return; }          // back at the opening, no callout
+    /* BACK AT THE OPENING — no callout, and deliberately no arrival either.
+       Reporting the orb through `onArrive(-1)` was tried and does not work:
+       this lands at `section.offsetTop`, where ScrollTrigger reads the section
+       as inactive and disengages, so the `!engaged` guard above returns before
+       any of this runs. (Same boundary quirk as the init-time engage below.)
+       The film's own `onIdleStart` is the signal that the orb has come to rest,
+       and it fires reliably because it comes from the player, not the scroll. */
+    if (next < 0) { disarm(); return; }
     // The idle is ALREADY looping — the media layer starts it the instant the
     // transition ends, without waiting for any of this. The settle below is the
     // product brief's alone: it is pinned to the object in the parked frame, so

@@ -93,6 +93,15 @@ const QUIET_MS = () => timing().quietMs;
 const SUSTAIN_MS = () => timing().sustainMs;
 /** once armed, this much push is a gesture */
 const MIN_PUSH = () => timing().minPush;
+/**
+ * How long a momentum tail can still be firing after the hand has left.
+ *
+ * This is the number QUIET_MS and SUSTAIN_MS were both derived from — a macOS
+ * flick decays over about 2.5s — and making it explicit is what lets the
+ * stepper tell "there might still be a tail out there" from "there provably is
+ * not", which is the difference between the two arming paths below.
+ */
+const TAIL_MS = 2500;
 
 export function createSceneStepper({
   section, anchors, totalFrames, onDepart, onArrive, onExit, onPark, onHeadingTo,
@@ -177,6 +186,9 @@ export function createSceneStepper({
   let armed = false;
   let pushed = 0;              // signed, since the last arrival
   let sustainFrom = 0;         // when the current unbroken run of input began
+  /** the last wheel/touch SEEN, including ones discarded mid-travel — 0 means
+   *  nothing has ever arrived, which is the state the opening arms from */
+  let lastInputAt = 0;
   let at = -1;                 // resting anchor index; -1 = the opening
   let tween: gsap.core.Tween | null = null;
   let quietT: number | undefined;
@@ -207,18 +219,47 @@ export function createSceneStepper({
     if (window.scrollY !== restY) window.scrollTo(0, restY);
   };
 
+  /**
+   * DISARMING WHEN THERE IS NOTHING LEFT TO DISARM AGAINST.
+   *
+   * The quiet timer exists to outlast a momentum tail, and `record` restarts it
+   * on every event so a decaying tail can never arm the stepper. That is right
+   * while a tail might be in the air — and it has one bad consequence when one
+   * is not: a hand that is ALREADY MOVING when the film comes to rest keeps
+   * resetting the timer too, so the quiet path can never be satisfied and the
+   * gesture is held until SUSTAIN_MS instead. Measured on the opening: 2207ms
+   * between the scroll prompt appearing and a continuous scroll being accepted.
+   * The visitor reads that as "my first scroll did nothing".
+   *
+   * But a tail is only ever in the air if there was input recently, and a leg
+   * runs 6-7.5s while a tail dies in 2.5s — so on arrival from any leg the
+   * departing gesture is provably dead unless the visitor scrolled DURING the
+   * travel. When nothing has been heard for longer than a tail can live, there
+   * is nothing to protect against and the stepper arms at once. When something
+   * has, the original strict path runs unchanged.
+   *
+   * This is also what makes the very first gesture work: at mount there has
+   * been no input at all, so the opening arms immediately rather than sitting
+   * disarmed underneath a scroll prompt that is telling the visitor to scroll.
+   */
   function disarm() {
     armed = false;
     pushed = 0;
     sustainFrom = 0;
     window.clearTimeout(quietT);
+    if (performance.now() - lastInputAt > TAIL_MS) { armed = true; return; }
     quietT = window.setTimeout(() => { armed = true; pushed = 0; sustainFrom = 0; }, QUIET_MS());
   }
 
   function record(dy: number) {
+    if (!engaged) return;
+    // Note the input even when it is about to be thrown away: whether a tail
+    // could still be in the air is exactly what `disarm` needs to know, and a
+    // flick made mid-travel is the one case where it can be.
+    lastInputAt = performance.now();
     // THE FIX. Input during travel is discarded, not queued. Queuing it is what
     // let a flick buy several scenes and made the film run on by itself.
-    if (travelling || !engaged) return;
+    if (travelling) return;
     const now = performance.now();
     if (!sustainFrom) sustainFrom = now;
     pushed += dy;

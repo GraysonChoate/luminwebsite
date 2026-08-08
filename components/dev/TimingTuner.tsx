@@ -45,14 +45,29 @@ const LEGS: Leg[] = [
   },
 ];
 
-const SCALARS: { key: keyof Timing; label: string; step: number; unit: string; group: string }[] = [
-  { key: "loaderLiftAt", label: "Emerge plays for", step: 0.1, unit: "s", group: "opening" },
-  { key: "loaderFadeMs", label: "Then dissolves over", step: 25, unit: "ms", group: "opening" },
-  { key: "settleMs", label: "Brief appears after", step: 20, unit: "ms", group: "arrival" },
-  { key: "arrivalFadeMs", label: "Idle ramps in over", step: 10, unit: "ms", group: "arrival" },
-  { key: "quietMs", label: "Quiet before re-arm", step: 20, unit: "ms", group: "gesture" },
-  { key: "sustainMs", label: "Unbroken input arms at", step: 100, unit: "ms", group: "gesture" },
-  { key: "minPush", label: "Push that counts", step: 5, unit: "px", group: "gesture" },
+type Scalar = { key: keyof Timing; label: string; hint: string; step: number; unit: string };
+
+/**
+ * THE PANEL IS LAID OUT IN THE ORDER A VISITOR MEETS IT.
+ *
+ * Reading top to bottom is reading one full beat of the journey: the opening
+ * plays and clears, the film waits to be asked, it travels a leg, it arrives
+ * and settles — and then it is waiting to be asked again, which is where step 2
+ * picks back up. Grouping by which module a value happens to live in (which is
+ * what this was) tells you nothing about pacing.
+ */
+const OPENING: Scalar[] = [
+  { key: "loaderLiftAt", label: "Emerge clip plays", hint: "orb-emerge.mp4 runs this long before handing over", step: 0.1, unit: "s" },
+  { key: "loaderFadeMs", label: "Loader dissolves out", hint: "then it fades away, revealing the orb idle already looping beneath", step: 25, unit: "ms" },
+];
+const GESTURE: Scalar[] = [
+  { key: "quietMs", label: "Quiet before re-arm", hint: "input must stop this long before a new scroll counts", step: 20, unit: "ms" },
+  { key: "sustainMs", label: "…or unbroken input for", hint: "escape hatch for someone who never pauses", step: 100, unit: "ms" },
+  { key: "minPush", label: "Push that counts", hint: "once armed, this much scroll steps one scene", step: 5, unit: "px" },
+];
+const ARRIVAL: Scalar[] = [
+  { key: "arrivalFadeMs", label: "Idle ramps in", hint: "the transition settling into the stop's loop", step: 10, unit: "ms" },
+  { key: "settleMs", label: "Then brief appears", hint: "the product card, after the picture has come to rest", step: 20, unit: "ms" },
 ];
 
 export default function TimingTuner() {
@@ -108,9 +123,21 @@ export default function TimingTuner() {
 
   if (!on || hidden) return null;
 
+  /**
+   * A FOCUSED NUMBER INPUT SPINS ON SCROLL, AND THIS PANEL IS SCROLLED.
+   *
+   * Chrome applies the wheel to whichever number field has focus, so dialling a
+   * value and then scrolling down to the next section silently changes the one
+   * you just set — in a tool whose entire job is holding numbers you trust.
+   * Blurring on wheel removes the target. (`stopPropagation` on the container
+   * does not help: this is the input's own default behaviour, not a bubbled
+   * listener, and it is why the panel is otherwise safe to scroll over.)
+   */
+  const noSpin = (e: React.WheelEvent<HTMLInputElement>) => e.currentTarget.blur();
+
   const num = (v: number, onSet: (n: number) => void, step: number, min = 0) => (
     <input
-      type="number" value={v} step={step} min={min}
+      type="number" value={v} step={step} min={min} onWheel={noSpin}
       onChange={(e) => { const n = parseFloat(e.target.value); if (!isNaN(n)) onSet(n); }}
     />
   );
@@ -135,7 +162,14 @@ export default function TimingTuner() {
           box-shadow:0 12px 40px rgba(0,0,0,.6);backdrop-filter:blur(10px);}
         #lumin-tuner h4{margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
           color:#5270FF;display:flex;justify-content:space-between;align-items:center;}
-        #lumin-tuner .grp{margin:12px 0 4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d859c;}
+        #lumin-tuner .grp{margin:13px 0 3px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#7d859c;}
+        #lumin-tuner .grp b{color:#c9d2ea;font-weight:700;}
+        #lumin-tuner .grp em{font-style:normal;color:#6b7288;text-transform:none;letter-spacing:0;font-size:10px;}
+        #lumin-tuner .grp.nav{margin-top:4px;}
+        #lumin-tuner .seqhead{margin:14px 0 2px;padding-top:11px;border-top:1px solid #232840;
+          font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#5270FF;}
+        #lumin-tuner .note{margin:0 0 6px;font-size:10.5px;line-height:1.4;color:#6b7288;}
+        #lumin-tuner .n{display:inline-block;width:15px;font-style:normal;color:#4d5470;font-size:10px;}
         #lumin-tuner label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:3px 0;}
         #lumin-tuner label>span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9da;}
         #lumin-tuner input[type=number]{width:64px;background:#080a10;color:#e9ecf5;border:1px solid #2a3049;
@@ -161,7 +195,9 @@ export default function TimingTuner() {
         <span className="x" onClick={() => setHidden(true)}>hide ✕</span>
       </h4>
 
-      <div className="grp">Jump to a stop</div>
+      {/* Navigation, not part of the chronology — kept above the rule so it
+          does not read as step zero of the sequence. */}
+      <div className="grp nav">Go to a stop</div>
       <div className="jump">
         <button className={film.stop < 0 ? "at" : ""} onClick={() => jump(null)}>orb</button>
         {STOPS.map((s, i) => (
@@ -171,17 +207,49 @@ export default function TimingTuner() {
         ))}
       </div>
 
-      <div className="grp">Leg travel (s) — blank restores default</div>
-      {LEGS.map((leg) => {
+      <div className="seqhead">The sequence, in order</div>
+
+      <div className="grp"><b>1 · Opening</b> <em>needs reload</em></div>
+      <div className="note">Plays once, on load. A deep link skips it entirely.</div>
+      {OPENING.map((s) => (
+        <label key={s.key} title={s.hint}>
+          <span>{s.label}</span>
+          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+          <b className="u">{s.unit}</b>
+        </label>
+      ))}
+      <div className="note">
+        Loader is fully clear at {(t.loaderLiftAt + t.loaderFadeMs / 1000).toFixed(2)}s.
+      </div>
+
+      <div className="grp"><b>2 · Waiting to be asked</b></div>
+      <div className="note">
+        The film rests on an idle loop and will not move until a real gesture
+        arrives. One gesture = one scene, however hard you scroll.
+      </div>
+      {GESTURE.map((s) => (
+        <label key={s.key} title={s.hint}>
+          <span>{s.label}</span>
+          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+          <b className="u">{s.unit}</b>
+        </label>
+      ))}
+
+      <div className="grp"><b>3 · Travelling</b> <em>seconds · blank = default</em></div>
+      <div className="note">
+        How much of each transition plays before it hands to the next stop&apos;s
+        idle. Grey number is the clip&apos;s full length — the ceiling.
+      </div>
+      {LEGS.map((leg, i) => {
         const cur = handoffFrame(leg.file, leg.frames);
         const isOvr = Object.prototype.hasOwnProperty.call(overrides, leg.file);
         const maxS = leg.frames / FPS;
         return (
           <label key={leg.file} title={`${leg.file} — max ${maxS.toFixed(2)}s (${leg.frames}f)`}>
-            <span>{leg.label}</span>
+            <span><i className="n">{i + 1}</i>{leg.label}</span>
             <input
               className={isOvr ? "ovr" : ""}
-              type="number" step={0.05} min={0.1} max={maxS}
+              type="number" step={0.05} min={0.1} max={maxS} onWheel={noSpin}
               value={(cur / FPS).toFixed(2)}
               onChange={(e) => {
                 if (e.target.value === "") { setHandoff(leg.file, undefined); return; }
@@ -197,20 +265,16 @@ export default function TimingTuner() {
         );
       })}
 
-      {(["arrival", "gesture", "opening"] as const).map((g) => (
-        <div key={g}>
-          <div className="grp">
-            {g === "arrival" ? "On arrival" : g === "gesture" ? "Gesture feel" : "Opening"}
-            {g === "opening" ? " — needs reload" : ""}
-          </div>
-          {SCALARS.filter((s) => s.group === g).map((s) => (
-            <label key={s.key}>
-              <span>{s.label}</span>
-              {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
-              <b className="u">{s.unit}</b>
-            </label>
-          ))}
-        </div>
+      <div className="grp"><b>4 · Arriving</b></div>
+      <div className="note">
+        Then it is back at step 2, waiting for the next gesture.
+      </div>
+      {ARRIVAL.map((s) => (
+        <label key={s.key} title={s.hint}>
+          <span>{s.label}</span>
+          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+          <b className="u">{s.unit}</b>
+        </label>
       ))}
 
       <div className="rd">

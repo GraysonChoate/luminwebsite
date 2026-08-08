@@ -58,6 +58,15 @@ export type SceneFilmHandle = {
   parkOn: (idx: number) => Promise<void>;
   /** seconds the leg's clip runs for, so the stepper can pace to the film */
   legSeconds: (from: number, to: number, dir: number) => number;
+  /**
+   * Has a real frame ever reached the front layer?
+   *
+   * Both elements mount EMPTY — no `src`, no `poster` — and the only thing that
+   * ever puts a picture on screen is `swap()`. So "no swap has happened yet" and
+   * "the visitor is looking at a blank layer" are the same statement, and the
+   * caller holding a cover over the film needs to be able to ask.
+   */
+  hasPainted: () => boolean;
 };
 
 type Leg = { file: string; frames: number; reverse: boolean };
@@ -136,6 +145,20 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
   const token = useRef(0);
   /** warmers pull the next clips into HTTP cache; never displayed */
   const warm = useRef<HTMLVideoElement[]>([]);
+  /** set by the first successful `swap()` and never cleared — see `hasPainted` */
+  const painted = useRef(false);
+  /**
+   * The park currently in flight, so a second request for the SAME stop JOINS it
+   * instead of restarting the load underneath it.
+   *
+   * Without this, the deep-link restore issued two `parkOn` calls for one index.
+   * Both read `backEl()` before their await, so both targeted the same element,
+   * and the second one's `load()` aborted the first one's in-flight fetch — for
+   * a byte-identical file. That reload is the window the black screen lived in:
+   * anything that bumped the token during it (a `travel()` from a momentum tail,
+   * say) left BOTH parks stale, and a stale park returns without swapping.
+   */
+  const parking = useRef<{ idx: number; done: Promise<void> } | null>(null);
   const focalNow = useRef(50);
   const raf = useRef(0);
 
@@ -164,6 +187,7 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
     const inEl = next === 0 ? a : b;
     const outEl = next === 0 ? b : a;
     front.current = next;
+    painted.current = true;
     if (fadeMs <= 0) {
       inEl.style.transition = "none";
       inEl.style.zIndex = "2";
@@ -350,23 +374,45 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
     }
   };
 
-  const parkOn = async (idx: number) => {
-    const tok = ++token.current;
-    const back = backEl();
-    await decodeFirstFrame(back, idleSrc(idx, tier));
-    if (tok !== token.current) return;
-    back.loop = true;
-    back.currentTime = 0;
-    safePlay(back);
-    applyFocal(focalOf(idx));
-    swap();
-    onIdleStart(idx);
-    warmFor(idx);
+  /**
+   * Park straight onto a stop with no travel — deep links, recovery.
+   *
+   * IDEMPOTENT PER STOP. Asking for the stop already being parked on returns the
+   * promise already in flight rather than tearing its load down and starting
+   * again; only a park to a DIFFERENT stop supersedes.
+   */
+  const parkOn = (idx: number): Promise<void> => {
+    const inflight = parking.current;
+    if (inflight && inflight.idx === idx) return inflight.done;
+
+    const run = async () => {
+      const tok = ++token.current;
+      const back = backEl();
+      await decodeFirstFrame(back, idleSrc(idx, tier));
+      // Stale intent, or the layers traded places while we were decoding. Either
+      // way this park no longer owns the picture, and swapping now would bring
+      // the WRONG element forward.
+      if (tok !== token.current || back !== backEl()) return;
+      back.loop = true;
+      back.currentTime = 0;
+      safePlay(back);
+      applyFocal(focalOf(idx));
+      swap();
+      onIdleStart(idx);
+      warmFor(idx);
+    };
+
+    const done = run().finally(() => {
+      if (parking.current?.done === done) parking.current = null;
+    });
+    parking.current = { idx, done };
+    return done;
   };
 
   useImperativeHandle(ref, () => ({
     travel,
     parkOn,
+    hasPainted: () => painted.current,
     // The LEG is as long as the motion, not as long as the file. If this still
     // reported the full clip length, cutting the picture early would only move
     // the dead time: the idle would start on time but the stepper would keep

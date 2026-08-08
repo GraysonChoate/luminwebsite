@@ -143,8 +143,14 @@ export default function Hero() {
       );
     };
     const initialStop = stopFromHash();
+    /* EXACTLY ONE PARK IS ISSUED PER LOAD.
+       This used to park unconditionally HERE and then park again for the hash a
+       couple of frames later — two loads racing for the same stop on the same
+       element, which is the state the black screen came out of. A normal visit
+       still parks on the orb here; a deep link parks ONCE below, after the
+       geometry refresh, and not before. */
     if (initialStop >= 0) setStopCover(true);
-    filmRef.current?.parkOn(initialStop >= 0 ? initialStop : -1);
+    else filmRef.current?.parkOn(-1).catch(() => {});
 
     /* THE CURSOR-FOLLOWING SCROLL HINT IS GONE.
        It was a second, redundant prompt: it trailed the pointer saying the same
@@ -160,7 +166,21 @@ export default function Hero() {
       anchors: ANCHORS,
       totalFrames: 1, // unused: legSeconds below supplies every leg's length
       legSeconds: (from, to, dir) => filmRef.current?.legSeconds(from, to, dir) ?? 6,
-      travel: async (from, to, dir) => { await filmRef.current?.travel(from, to, dir); },
+      travel: async (from, to, dir) => {
+        try {
+          await filmRef.current?.travel(from, to, dir);
+        } catch {
+          /* A LEG THAT CANNOT DECODE MUST NOT WEDGE THE JOURNEY.
+             `travel` rejects if its clip 404s or fails to decode, and that
+             rejection propagates out of the stepper's `Promise.all`, so
+             `travelling` would stay true for the rest of the session and every
+             later gesture would be silently discarded — a film that looks
+             frozen rather than one that reports a problem. Recover onto an idle
+             so there is a picture, and let the stepper finish the leg. */
+          const land = to >= 0 && to < STOPS.length ? to : from;
+          await filmRef.current?.parkOn(land).catch(() => {});
+        }
+      },
       onDepart: (dir, to) => {
         setSceneIdx(-1);
         setResting(false);
@@ -179,7 +199,7 @@ export default function Hero() {
     const hashStop = () => {
       const i = stopFromHash();
       if (i < 0) return;
-      filmRef.current?.parkOn(i);
+      filmRef.current?.parkOn(i).catch(() => {});
       stepper.parkAt(i);
     };
     /* RESTORING A STOP — AND NEVER GETTING STUCK DOING IT.
@@ -197,9 +217,32 @@ export default function Hero() {
           token: several parkOn calls in flight meant a later one could be
           invalidated by an earlier one resolving late, which is how it ended up
           sitting on the orb. Refresh geometry first, park once, then verify and
-          correct at most once. */
+          correct at most once.
+       4. THE COVER NEVER LIFTS ONTO A BLANK FILM. Rule 1 is necessary and was
+          not sufficient. Both video layers mount with no `src` and no `poster`,
+          and the only thing that ever puts a picture on screen is the player's
+          swap — so uncovering a film whose park was superseded or rejected
+          reveals precisely the black the cover existed to hide. That is why the
+          fault stayed "recoverable but not fixed": rule 1 turned a stuck cover
+          into a stuck picture. If nothing has painted when we are due to lift,
+          force one park and give it a bounded moment, then lift regardless. */
     let ceiling = 0;
-    const lift = () => { window.clearTimeout(ceiling); setStopCover(false); };
+    let recovery = 0;
+    let recovering = false;
+    const uncover = () => {
+      window.clearTimeout(ceiling);
+      window.clearTimeout(recovery);
+      setStopCover(false);
+    };
+    const lift = () => {
+      window.clearTimeout(ceiling);
+      const film = filmRef.current;
+      if (!film || film.hasPainted()) { uncover(); return; }
+      if (recovering) return;                       // one recovery, not one per caller
+      recovering = true;
+      recovery = window.setTimeout(uncover, 600);   // never wait on it indefinitely
+      film.parkOn(initialStop >= 0 ? initialStop : -1).then(uncover, uncover);
+    };
     if (initialStop >= 0) {
       ceiling = window.setTimeout(lift, 1800);      // rule 1 — unconditional
       requestAnimationFrame(() =>
@@ -228,6 +271,8 @@ export default function Hero() {
 
     return () => {
       window.removeEventListener("hashchange", hashStop);
+      window.clearTimeout(ceiling);
+      window.clearTimeout(recovery);
       stepper.destroy();
       ctx.revert();
     };

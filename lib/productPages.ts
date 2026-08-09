@@ -40,10 +40,10 @@ const AMBIENT: Record<string, string> = {
   loops: "01-pro-checkin-idle.mp4",
   core: "01-pro-checkin-idle.mp4",
   connect: "02-pro-connect-idle.mp4",
-  "command-center": "03-pro-command-asset-idle.mp4",
   "asset-management": "03-pro-command-asset-idle.mp4",
   academy: "04-pro-academy-idle.mp4",
-  move: "05-one-trainer-idle-approved-fallback.mp4",
+  trainer: "05-one-trainer-idle-approved-fallback.mp4",
+  companion: "06-one-companion-idle.mp4",
   station: "07-one-station-idle.mp4",
   studio: "08-one-studio-idle.mp4",
   fuel: "09-one-fuel-idle.mp4",
@@ -51,66 +51,18 @@ const AMBIENT: Record<string, string> = {
 };
 
 /**
- * PRODUCTS THAT LIVE INSIDE ANOTHER PRODUCT.
+ * NO PRODUCT LIVES INSIDE ANOTHER ANYMORE.
  *
- * Trainer and Companion are expressions of Move, not peers of it — confirmed
- * 2026-08-07. The film gives each of them its own scene and its own brief,
- * which is right: they are what a member actually meets on the floor. But they
- * do not get their own page, because the thing being sold is Move.
- *
- * Move's approved copy describes the movement platform without ever naming
- * them, so folding them in silently would simply lose them. Instead the Move
- * page carries them explicitly, using the brief copy the film already uses, and
- * each gets an anchor so a brief in the film lands on its own part of the page.
+ * Until 2026-08-09 Trainer and Companion were folded into a single `move`
+ * container, on the reasoning that they were expressions of one movement
+ * platform. That was reversed: they are now standalone catalog entries with
+ * their own pages, and Move no longer exists. Their Feature-Map copy — once
+ * held here as CONTAINED_DETAIL — now lives directly in their ECO_PRODUCTS
+ * entries. Nothing is contained, so the page's `contains` machinery below
+ * simply always resolves to an empty list; it is kept so the component contract
+ * is unchanged and a future container needs no plumbing.
  */
-export const CONTAINED: Record<string, string[]> = {
-  move: ["Trainer", "Companion"],
-};
-
-/**
- * DETAIL FOR A CONTAINED PRODUCT — from the internal Product / Feature Maps.
- *
- * Source: `Internal/Lumin_Trainer_Product_Feature_Map.pdf` and
- * `Internal/Lumin_Companion_Product_Feature_Map.pdf`. Every string below is
- * lifted from those documents — the elevator pitch, the "Best Positioning
- * Line", and the Core Capability Map's capability/why-it-matters pairs.
- *
- * This REPLACES a drafted version written before those documents surfaced. The
- * draft had Companion as a guidance layer delivering direction at the machine;
- * it is actually a smart SENSOR system that captures force, speed, reps and
- * range of motion from existing equipment. Close enough to sound right, wrong
- * enough to mislead — which is exactly why it was flagged draft rather than
- * quietly shipped.
- */
-export const CONTAINED_DETAIL: Record<
-  string,
-  { positioning: string; body: string; points: [string, string][] }
-> = {
-  Trainer: {
-    positioning: "Coach smarter. Retain longer.",
-    body:
-      "Trainer is the coaching command center for personal training teams. It brings client management, AI-assisted programming, workout delivery, messaging, progress tracking, and performance visibility into one connected platform. Trainers get more time to coach, clients get more support between sessions, and operators get a clearer view of the training business.",
-    points: [
-      ["AI-Assisted Programming", "Saves backend programming time while keeping the trainer in control."],
-      ["Client Management", "Helps trainers manage more clients without losing personalization."],
-      ["Progress & Accountability", "Makes progress visible and flags issues before they become churn."],
-      ["Communication & Feedback", "Keeps coaching connected between sessions and improves service quality."],
-      ["Business Visibility", "Gives owners and managers a clearer view of the coaching business."],
-    ],
-  },
-  Companion: {
-    positioning: "Make every machine smarter.",
-    body:
-      "Companion is Lumin's smart sensor system for gym machines. It attaches to traditional machine-based equipment and tracks the data that usually gets lost — force, speed, reps, range of motion, and performance quality. It makes any compatible piece of equipment smarter, giving members better feedback, trainers better visibility, and operators a modernized gym floor without replacing their existing machines.",
-    points: [
-      ["Smart Equipment Sensor", "Turns existing machines into intelligent training tools without a full equipment replacement."],
-      ["Machine-Based Performance Tracking", "Captures meaningful strength data that traditional machines do not provide."],
-      ["Member Feedback Loop", "Helps members understand not just what they lifted, but how they moved."],
-      ["Trainer Visibility", "Gives coaches more objective insight between sessions and over time."],
-      ["App + Integration Layer", "Lets operators add Lumin intelligence without forcing a separate member journey."],
-    ],
-  },
-};
+export const CONTAINED: Record<string, string[]> = {};
 
 /**
  * Where each hero-film brief sends the visitor. Keys are the slug the hero
@@ -120,13 +72,11 @@ export const HERO_TO_PAGE: Record<string, string> = {
   loops: "loops",
   core: "core",
   connect: "connect",
-  "command-center": "command-center",
   "asset-management": "asset-management",
   academy: "academy",
-  // Trainer and Companion ARE Move — they land on its page, at their own
-  // anchor, rather than on a page of their own.
-  trainer: "move#trainer",
-  companion: "move#companion",
+  // Trainer and Companion are their own pages now, not anchors within Move.
+  trainer: "trainer",
+  companion: "companion",
   station: "station",
   studio: "studio",
   fuel: "fuel",
@@ -138,17 +88,16 @@ export const HERO_TO_PAGE: Record<string, string> = {
  *
  * The inverse of HERO_TO_PAGE, so a product page can offer "Back to the gym"
  * even to someone who arrived from the ecosystem and has never seen the film.
- * Move maps to the Trainer scene — the film gives Trainer and Companion a scene
- * each, and Trainer is the one a visitor meets first.
+ * Trainer and Companion each map to their own scene now.
  */
 export const SCENE_FOR: Record<string, string> = {
   loops: "check-in",
-  core: "check-in",
+  core: "command-asset",
   connect: "connect",
-  "command-center": "command-asset",
   "asset-management": "command-asset",
   academy: "academy",
-  move: "trainer",
+  trainer: "trainer",
+  companion: "companion",
   studio: "studio",
   station: "station",
   market: "mrkt",
@@ -174,7 +123,6 @@ export const productPage = (id: string): ProductPage | null => {
       product: name,
       anchor: name.toLowerCase(),
       brief: briefFor(name),
-      detail: CONTAINED_DETAIL[name],
     }))
     .filter((c) => Boolean(c.brief)) as ProductPage["contains"];
   return {

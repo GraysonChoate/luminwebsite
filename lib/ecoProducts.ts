@@ -27,41 +27,22 @@ export type ProductHud = {
   intelligenceTitle: string;
   signalRows: [string, string][];
   footer: string[];
+  /**
+   * TRUE when some of this entry's copy is NOT yet approved. Trainer and
+   * Companion were split out of the old `move` container (a product decision
+   * taken 2026-08-07, reversed here): their headline, brief and capabilities
+   * come from their real Feature-Map copy, but the HUD-only fields —
+   * proofSignals, intelligenceTitle, signalRows, footer — had no source and are
+   * scaffolded from Move's, to be replaced by approved copy. Grep this flag
+   * before treating an entry as final.
+   */
+  draft?: boolean;
 };
 
 export const ECO_PRODUCTS: ProductHud[] =
  [
-  {
-    id: "command-center",
-    label: "Command Center",
-    suite: "Lumin Pro",
-    accent: "blue",
-    position: { left: "40.16%", top: "30.74%" },
-    headline: "Run your team, not just your gym.",
-    brief:
-      "Command Center gives operators one coordinated layer for launches, buildouts, staff initiatives, and the operational projects that usually disappear between tools.",
-    proofSignals: [
-      ["Work Visibility", "Every initiative mapped"],
-      ["Team Alignment", "Owners and next steps clear"],
-      ["Operator Control", "Progress stays in view"],
-    ],
-    capabilities: [
-      { label: "Operational Project Command", detail: "Projects, milestones, owners, and deadlines organized around the work fitness teams actually run." },
-      { label: "Launch + Buildout Tracking", detail: "Campaigns, openings, facility changes, and rollouts move through one shared operating view." },
-      { label: "Team Coordination", detail: "Managers see what is active, what is blocked, and who owns the next move." },
-      { label: "Connected Work Layer", detail: "Operational work stays attached to the same Pro environment as the rest of the business." },
-      { label: "Initiative Memory", detail: "Decisions, updates, and handoffs stay visible instead of living in scattered messages." },
-      { label: "Executive Oversight", detail: "Leadership can scan priorities and intervene before small misses become expensive delays." },
-    ],
-    intelligenceTitle: "The work behind the business becomes visible and coordinated.",
-    signalRows: [
-      ["Active Work", "Launches, tasks, projects, and blockers organized in one place"],
-      ["Ownership", "Every initiative has a responsible team member and next action"],
-      ["Momentum", "Managers see what is moving and what needs attention"],
-      ["Operating Memory", "Context survives shift changes, handoffs, and team growth"],
-    ],
-    footer: ["Project command", "Team oversight", "Launch tracking", "Operator visibility"],
-  },
+  // Command Center removed 2026-08-09 — dropped from the film's check-in scene
+  // and from the catalog. Its /products/command-center page goes with it.
   {
     id: "academy",
     label: "Academy",
@@ -218,35 +199,77 @@ export const ECO_PRODUCTS: ProductHud[] =
     footer: ["Member management", "Billing + scheduling", "AI-infused operations", "Shared data foundation"],
   },
   {
-    id: "move",
-    label: "Move",
+    // TRAINER — split out of the former `move` container, in Move's node slot.
+    // headline / brief / capabilities are Trainer's real Feature-Map copy
+    // (Lumin_Trainer_Product_Feature_Map.pdf, via the old CONTAINED_DETAIL).
+    // The HUD-only fields below have no Feature-Map source and are scaffolded
+    // from Move's — see `draft`.
+    id: "trainer",
+    label: "Trainer",
     suite: "Lumin One",
     accent: "violet",
     position: { left: "59.38%", top: "31.20%" },
-    headline: "One movement platform. Infinite ways to express it.",
+    headline: "Coach smarter. Retain longer.",
     brief:
-      "Move is the engine behind personal training, group training, physical therapy, and AI coaching. One intelligent movement system adapts to how each member trains.",
+      "Trainer is the coaching command center for personal training teams — client management, AI-assisted programming, workout delivery, messaging, progress tracking, and performance visibility in one connected platform.",
     proofSignals: [
-      ["Program Build", "Structured fast"],
-      ["Adaptation", "Based on what happened"],
+      ["Programming", "AI-assisted, coach-owned"],
+      ["Retention", "Progress stays visible"],
       ["Coach Control", "Human-led"],
     ],
     capabilities: [
-      { label: "Personal Training Engine", detail: "AI generates structured programs while the coach reviews, guides, and owns the relationship." },
-      { label: "Group Training Expression", detail: "One class can become a different experience for every member in the room." },
-      { label: "Physical Therapy Protocols", detail: "Protocol-driven programming tracks adherence and preserves patient session history." },
-      { label: "AI Coaching Mode", detail: "Real-time coaching can count reps, assess form, and adapt live through supported hardware." },
-      { label: "Progression Intelligence", detail: "Programming adjusts to what members actually log, not only what was prescribed." },
-      { label: "Unified Movement Profile", detail: "Training context follows the member across coaching formats." },
+      { label: "AI-Assisted Programming", detail: "Saves backend programming time while keeping the trainer in control." },
+      { label: "Client Management", detail: "Helps trainers manage more clients without losing personalization." },
+      { label: "Progress & Accountability", detail: "Makes progress visible and flags issues before they become churn." },
+      { label: "Communication & Feedback", detail: "Keeps coaching connected between sessions and improves service quality." },
+      { label: "Business Visibility", detail: "Gives owners and managers a clearer view of the coaching business." },
     ],
-    intelligenceTitle: "Movement becomes adaptive across every coaching format.",
+    intelligenceTitle: "Coaching becomes visible, connected, and easier to scale.",
     signalRows: [
-      ["Prescription", "Programs generated around goals and constraints"],
-      ["Expression", "PT, group, clinical, and AI coaching use the same movement engine"],
+      ["Prescription", "Programs generated around each client's goals and constraints"],
+      ["Delivery", "Workouts, messaging, and feedback reach the client between sessions"],
       ["Logging", "Actual work completed informs what comes next"],
       ["Human Ceiling", "AI raises the floor while the coach sets the ceiling"],
     ],
-    footer: ["Personal training", "Group training", "Physical therapy", "AI coach"],
+    footer: ["Personal training", "Client management", "Programming", "Retention"],
+    draft: true,
+  },
+  {
+    // COMPANION — split out of the former `move` container. headline / brief /
+    // capabilities are Companion's real Feature-Map copy
+    // (Lumin_Companion_Product_Feature_Map.pdf, via the old CONTAINED_DETAIL).
+    // position is the mirror of Connect's inner Pro slot — VERIFY in the
+    // ecosystem view that it does not collide with another One node. HUD-only
+    // fields are scaffolded — see `draft`.
+    id: "companion",
+    label: "Companion",
+    suite: "Lumin One",
+    accent: "violet",
+    position: { left: "67.86%", top: "47.87%" },
+    headline: "Make every machine smarter.",
+    brief:
+      "Companion is Lumin's smart sensor system for gym machines. It attaches to traditional machine-based equipment and captures the data that usually gets lost — force, speed, reps, range of motion, and performance quality.",
+    proofSignals: [
+      ["Any Machine", "No replacement needed"],
+      ["Real Data", "Force, speed, reps, ROM"],
+      ["Member Feedback", "How they moved, not just what"],
+    ],
+    capabilities: [
+      { label: "Smart Equipment Sensor", detail: "Turns existing machines into intelligent training tools without a full equipment replacement." },
+      { label: "Machine-Based Performance Tracking", detail: "Captures meaningful strength data that traditional machines do not provide." },
+      { label: "Member Feedback Loop", detail: "Helps members understand not just what they lifted, but how they moved." },
+      { label: "Trainer Visibility", detail: "Gives coaches more objective insight between sessions and over time." },
+      { label: "App + Integration Layer", detail: "Lets operators add Lumin intelligence without forcing a separate member journey." },
+    ],
+    intelligenceTitle: "Existing equipment becomes a source of real performance data.",
+    signalRows: [
+      ["Capture", "Force, speed, reps, and range of motion from standard machines"],
+      ["Feedback", "Members see how well they moved, not only how much they lifted"],
+      ["Visibility", "Trainers gain objective insight between sessions"],
+      ["Integration", "Machine intelligence rolls up into the same Lumin layer"],
+    ],
+    footer: ["Smart sensors", "Machine tracking", "Member feedback", "No replacement"],
+    draft: true,
   },
   {
     id: "studio",

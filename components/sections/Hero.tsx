@@ -52,11 +52,11 @@ const ANCHORS = STOPS.map((_, i) => (i + 1) / (STOPS.length + 1));
  * 178 stacked) that had nothing to do with its content. Height is measured now,
  * exactly as the single card's already was, and the two fixed heights are gone.
  */
-const CARD_W = 360;
+const CARD_W = 300;
 const PAIR = { rowBreakpoint: 1024, gap: 18 };
 /** used only for the first paint of a stop, before the real height is known;
  *  deliberately generous so a card errs high and settles down */
-const CARD_H_ESTIMATE = 300;
+const CARD_H_ESTIMATE = 210;
 
 /** map a source-space point to screen, matching object-fit:cover + object-position */
 function coverPoint(vw: number, vh: number, sx: number, sy: number, focalPct: number) {
@@ -321,13 +321,23 @@ export default function Hero() {
     );
   }, [sceneIdx, resting]);
 
+  /* MEASURE THE TALLEST CARD ON THE STOP, not just the first.
+     A pair used to be equal-height for the wrong reason: the empty media panel
+     carried a 132px min-height, so both cards inherited the same floor. With
+     that gone their real content decides, and two propositions of different
+     lengths gave two different heights side by side. The max is fed back as a
+     min-height so the shorter one grows — never a fixed height, which would
+     clip the taller one against the card's own `overflow: hidden`. */
   useLayoutEffect(() => {
-    const el = briefRef.current;
-    if (!el) { setBriefH(0); return; }
-    const read = () => setBriefH(el.offsetHeight);
+    const cards = () => Array.from(document.querySelectorAll<HTMLElement>(".hero-brief"));
+    const read = () => {
+      const els = cards();
+      if (!els.length) { setBriefH(0); return; }
+      setBriefH(els.reduce((m, e) => Math.max(m, e.offsetHeight), 0));
+    };
     read();
     const ro = new ResizeObserver(read);
-    ro.observe(el);
+    cards().forEach((e) => ro.observe(e));
     return () => ro.disconnect();
   }, [sceneIdx, vp.w, vp.h]);
 
@@ -363,6 +373,11 @@ export default function Hero() {
       <span className="hero-brief-topline">
         <span className="hero-brief-tag">{brief.suite}</span>
       </span>
+      {/* No media panel. It was a 124px column with a glow and a sheen and
+          NOTHING IN IT — its only child, `.hero-brief-media-core`, is
+          `display: none` — so a third of every card was reserved for a slot
+          that has never had content. The copy takes the full width now and the
+          card is smaller in both directions because of it. */}
       <span className="hero-brief-main">
         <span className="hero-brief-copy">
           <span className="hero-brief-name">{product}</span>
@@ -370,9 +385,6 @@ export default function Hero() {
           <span className="hero-brief-specs">
             {brief.specs.map((spec) => <span key={spec}>{spec}</span>)}
           </span>
-        </span>
-        <span className="hero-brief-media" aria-hidden="true">
-          <span className="hero-brief-media-core" />
         </span>
       </span>
       {/* No CTA row. The whole card is the link — the "EXPLORE X ›" line was
@@ -466,9 +478,9 @@ export default function Hero() {
                         onClick={() => rememberReturn(`#product-${stop.id}`)}
                         className={`hero-brief pointer-events-auto absolute${brief ? " hero-brief--hud" : ""}`}
                         data-side="r" data-suite={tone} data-product={href} data-layout={asRow ? "row" : "stack"}
-                        /* no `height`: the card sizes to its content and the
-                           layout maths reads that measurement back */
-                        style={{ position: "absolute", left: cardLeft, top: cardTop, width: cardW }}>
+                        /* `minHeight`, never `height`: the pair matches the
+                           taller of the two and the taller one is never clipped */
+                        style={{ position: "absolute", left: cardLeft, top: cardTop, width: cardW, minHeight: briefH || undefined }}>
                         {renderBriefChildren(n.product, brief)}
                       </a>
                     </Fragment>

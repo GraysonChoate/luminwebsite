@@ -348,12 +348,12 @@ body {
   --hud-border: 224,237,248;
   position: absolute;
   overflow: hidden;
-  width: min(410px, calc(100vw - 40px));
+  width: min(300px, calc(100vw - 40px));
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 12px;
-  padding: 15px 16px 14px;
+  gap: 8px;
+  padding: 12px 14px 12px;
   background:
     radial-gradient(80% 130% at 82% 20%, rgba(248,252,255,.16), transparent 62%),
     linear-gradient(90deg, rgba(232,242,250,.11), transparent 28%, transparent 72%, rgba(238,247,253,.1)),
@@ -406,7 +406,7 @@ body {
   filter: drop-shadow(0 0 7px rgba(var(--hud-accent),.86));
   animation: heroHudHold 3.8s ease-in-out infinite;
 }
-.hero-brief--hud::before { top: 8px; right: 128px; }
+.hero-brief--hud::before { top: 8px; right: 96px; }
 .hero-brief--hud::after { bottom: 8px; left: 18px; right: 28px; }
 .hero-brief--hud .hero-brief-topline,
 .hero-brief--hud .hero-brief-main {
@@ -453,8 +453,8 @@ body {
 .hero-brief-topline {
   display: flex;
   align-items: center;
-  /* the suite mark is the only thing on this row now, and it sits right */
-  justify-content: flex-end;
+  /* the suite mark leads the card, top left */
+  justify-content: flex-start;
   gap: 14px;
   min-width: 0;
 }
@@ -465,27 +465,25 @@ body {
 }
 .hero-brief-main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 124px;
-  gap: 18px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
 }
 .hero-brief-copy {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .hero-brief--hud .hero-brief-name {
-  font-size: 27px;
-  line-height: 1;
-  letter-spacing: .12em;
+  font-size: 21px;
+  line-height: 1.05;
+  letter-spacing: .1em;
   color: rgba(var(--hud-text-bright), .98);
   text-shadow: 0 0 20px rgba(var(--hud-accent-soft), .6), 0 0 34px rgba(var(--hud-accent), .42);
 }
 .hero-brief-prop {
-  max-width: 21em;
-  font-size: 13px;
-  line-height: 1.35;
+  max-width: 24em;
+  font-size: 11.5px;
+  line-height: 1.32;
   color: rgba(var(--hud-text-bright),.9);
   text-shadow: 0 1px 14px rgba(0,0,0,.78);
 }
@@ -496,9 +494,9 @@ body {
 }
 .hero-brief-specs span {
   position: relative;
-  padding-left: 14px;
-  font-size: 10.5px;
-  line-height: 1.25;
+  padding-left: 12px;
+  font-size: 9.2px;
+  line-height: 1.22;
   letter-spacing: .08em;
   color: rgba(var(--hud-text-bright),.9);
   text-shadow: 0 0 12px rgba(var(--hud-accent),.38), 0 1px 10px rgba(0,0,0,.7);
@@ -514,60 +512,13 @@ body {
   background: rgba(var(--hud-text-bright),.96);
   box-shadow: 0 0 9px rgba(var(--hud-accent-soft),.92);
 }
-.hero-brief-media {
-  position: relative;
-  min-height: 132px;
-  overflow: hidden;
-  border: 1px solid rgba(var(--hud-border),.58);
-  transform: translateY(-12px);
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 16px);
-  background:
-    radial-gradient(80% 70% at 50% 50%, rgba(var(--hud-accent),.46), rgba(var(--hud-accent),.16) 48%, transparent 78%),
-    rgba(2,8,20,.55);
-  background-size: 100% 100%, 100% 100%;
-  box-shadow:
-    inset 0 0 24px rgba(var(--hud-accent),.36),
-    inset 0 0 0 1px rgba(220,245,255,.08),
-    0 0 26px -9px rgba(var(--hud-accent-soft),.92);
-}
-.hero-brief-media::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  border: 1px solid rgba(220,244,255,.16);
-  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 16px);
-  box-shadow: inset 0 0 18px rgba(var(--hud-accent-soft),.22);
-}
-.hero-brief-media::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -35%;
-  width: 34%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(250,245,255,.18), rgba(var(--hud-accent),.1), transparent);
-  mix-blend-mode: screen;
-  animation: heroMediaSheen 4.5s 1.4s ease-in-out infinite;
-}
-.hero-brief-media-core {
-  display: none;
-}
-.hero-brief--hud:hover .hero-brief-media {
-  border-color: rgba(var(--hud-text-bright),.86);
-  box-shadow:
-    inset 0 0 28px rgba(var(--hud-accent),.36),
-    inset 0 0 0 1px rgba(240,250,255,.16),
-    0 0 34px -6px rgba(var(--hud-accent-soft),1);
-}
 .hero-brief--hud:hover .hero-brief-specs span {
   color: rgba(240,248,255,.96);
 }
 @media (max-width: 640px) {
   .hero-brief--hud {
-    width: min(88vw, 360px);
-    padding: 13px 14px;
+    width: min(88vw, 300px);
+    padding: 11px 12px;
     clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 16px);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -577,12 +528,8 @@ body {
   .hero-brief-main {
     grid-template-columns: 1fr;
   }
-  .hero-brief-media {
-    min-height: 96px;
-    transform: none;
-  }
   .hero-brief--hud .hero-brief-name {
-    font-size: 22px;
+    font-size: 19px;
   }
   .hero-brief-topline {
     align-items: flex-start;

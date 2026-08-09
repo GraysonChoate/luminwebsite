@@ -149,7 +149,7 @@ export default function NavPill() {
         style={{ top: "var(--nav-top)" }}
       >
         <div
-          className="flex h-[64px] items-center justify-between rounded-[8px] px-5"
+          className="relative flex h-[64px] items-center justify-between rounded-[8px] px-5"
           style={{
             background: onLight ? "rgba(255,255,255,0.52)" : "rgba(33,33,33,0.42)",
             border: onLight ? "1px solid rgba(33,33,33,0.10)" : "1px solid transparent",
@@ -175,9 +175,12 @@ export default function NavPill() {
           </button>
 
           <nav
-            // gap-5, not gap-7: eight tabs at 28px apart overran the pill and
-            // pushed the two buttons off the right edge on a 1200px window.
-            className="font-nav hidden items-center gap-5 text-[13px] font-medium lg:flex"
+            /* CENTRED ON THE PILL, not on what is left over.
+               `justify-between` put the tabs wherever the logo and the CTA
+               happened to leave room, so they sat left of centre and would move
+               again the moment either flank changed width. Absolute centring is
+               independent of both. */
+            className="font-nav absolute left-1/2 hidden -translate-x-1/2 items-center gap-5 text-[13px] font-medium lg:flex"
             style={{
               color: onLight ? "rgba(33,33,33,0.82)" : "rgba(255,255,255,0.9)",
               ...(trace as React.CSSProperties),

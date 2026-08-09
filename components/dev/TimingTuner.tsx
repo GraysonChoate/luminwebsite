@@ -68,6 +68,12 @@ const GESTURE: Scalar[] = [
   { key: "sustainMs", label: "…or unbroken input for", hint: "escape hatch for someone who never pauses", step: 100, unit: "ms" },
   { key: "minPush", label: "Push that counts", hint: "once armed, this much scroll steps one scene", step: 5, unit: "px" },
 ];
+const ECOSYSTEM: Scalar[] = [
+  { key: "ecoDescentS", label: "Orb falls for", hint: "the descent — the orb dropping to the floor", step: 0.25, unit: "s" },
+  { key: "ecoActivationS", label: "Hub powers up over", hint: "the gated activation; unskippable by design", step: 0.25, unit: "s" },
+  { key: "ecoHoldMs", label: "Then holds", hint: "a beat after the activation lands, so the release is not abrupt", step: 50, unit: "ms" },
+  { key: "ecoCueDelayMs", label: "Nodes light after", hint: "the nodes appear and the page is handed back to scroll", step: 50, unit: "ms" },
+];
 const ARRIVAL: Scalar[] = [
   { key: "arrivalFadeMs", label: "Idle ramps in", hint: "the transition settling into the stop's loop", step: 10, unit: "ms" },
   { key: "settleMs", label: "Then brief appears", hint: "the product card, after the picture has come to rest", step: 20, unit: "ms" },
@@ -291,6 +297,22 @@ export default function TimingTuner() {
         Then it is back at step 2, waiting for the next gesture.
       </div>
       {ARRIVAL.map((s) => (
+        <label key={s.key} title={s.hint}>
+          <span>{s.label}</span>
+          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+          <b className="u">{s.unit}</b>
+        </label>
+      ))}
+
+      <div className="grp"><b>5 · The ecosystem</b> <em>after the last stop</em></div>
+      <div className="note">
+        One unbroken run now — the orb landing fires the activation itself, and
+        when the nodes light the page is handed back so scrolling on carries
+        into the void. Total {(
+          t.ecoDescentS + t.ecoActivationS + (t.ecoHoldMs + t.ecoCueDelayMs) / 1000
+        ).toFixed(2)}s from the orb starting to fall.
+      </div>
+      {ECOSYSTEM.map((s) => (
         <label key={s.key} title={s.hint}>
           <span>{s.label}</span>
           {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}

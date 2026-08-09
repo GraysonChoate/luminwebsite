@@ -6,6 +6,7 @@ import { getLenis } from "@/components/SmoothScroll";
 import { createScrubCatch } from "@/lib/beatGate";
 import FrameScrubber from "@/components/ui/FrameScrubber";
 import EcosystemNodeHud from "@/components/eco/EcosystemNodeHud";
+import { timing } from "@/lib/timing";
 
 /**
  * Product Ecosystem — the hero's continuation, not a new place.
@@ -427,7 +428,7 @@ export default function EcosystemSequence() {
       const target = Math.round(section.offsetTop + pinned * GATE_AT);
       descentTween = gsap.to(from, {
         y: target,
-        duration: DESCENT_S,
+        duration: timing().ecoDescentS,
         ease: "none",
         onUpdate: () => {
           getLenis()?.stop();
@@ -606,7 +607,16 @@ export default function EcosystemSequence() {
       // and deliberately NOT restarting Lenis.
       settledRef.current = true;
       setSuites(false);
-      cueTimer = window.setTimeout(() => setCue(true), 900);
+      cueTimer = window.setTimeout(() => {
+        setCue(true);
+        /* THE HUB HANDS THE PAGE BACK.
+           This deliberately held scroll because the two controls were the only
+           sanctioned way out. With those gone, holding it would be a dead end —
+           a lit hub and no way forward. Releasing here also restores the
+           white-void beat between the hub and the Launchpad, which the
+           Book-a-demo button had been jumping straight past. */
+        releaseScroll();
+      }, timing().ecoCueDelayMs);
     }
 
     function fireGate(gateY: number) {
@@ -646,14 +656,14 @@ export default function EcosystemSequence() {
       const from = { y: pinnedTo };
       gateTween = gsap.to(from, {
         y: bandEndY,
-        duration: ACTIVATION_S,
+        duration: timing().ecoActivationS,
         ease: "none",
         onUpdate: () => {
           pinnedTo = Math.round(from.y);
           window.scrollTo(0, pinnedTo);
           ScrollTrigger.update(); // Lenis is stopped, so drive the update ourselves
         },
-        onComplete: () => { window.setTimeout(unlock, HOLD_MS); },
+        onComplete: () => { window.setTimeout(unlock, timing().ecoHoldMs); },
       });
     }
 
@@ -1054,39 +1064,10 @@ export default function EcosystemSequence() {
           <EcosystemNodeHud active={cueOn} />
         </div>
 
-        {/* Exit controls, not a scroll hint. They appear only once the
-            activation has finished and the lock is released. */}
-        <div
-          className="absolute inset-x-0 bottom-10 z-[3] flex items-center justify-center gap-5 px-6"
-          style={{
-            opacity: cueOn ? 1 : 0,
-            pointerEvents: cueOn ? "auto" : "none",
-            transition: "opacity 0.8s ease",
-          }}
-        >
-          {/* Deliberately NOT two chunky pills. At this moment the hologram is
-              the hero and the controls are instrumentation: hairline capsules,
-              wide tracking, a single hairline rule between them. Weight comes
-              from the mark and the glow, not from fill. */}
-          <button
-            type="button"
-            onClick={() => navRef.current?.goBack()}
-            className="eco-ctl group"
-          >
-            <span className="eco-ctl-arrow" aria-hidden="true">←</span>
-            {BACK_LABEL}
-          </button>
-          <span className="eco-ctl-rule" aria-hidden="true" />
-          <button
-            type="button"
-            onClick={() => navRef.current?.goForward()}
-            className="eco-ctl eco-ctl-primary group"
-          >
-            {FORWARD_LABEL}
-            <span className="eco-ctl-arrow" aria-hidden="true">→</span>
-          </button>
-        </div>
-
+        {/* No exit controls. "Go back" and "Book a demo" are gone: the hub is
+            the end of the journey, and once it is lit the page belongs to the
+            visitor again — scrolling on carries them through the void to the
+            Launchpad, which is where the demo form lives anyway. */}
         {/* No "Activate ecosystem" button. The orb landing IS the trigger now —
             see the descent's onComplete. `suitesOn` is kept as internal state
             because several beats still read "are we before the activation?",

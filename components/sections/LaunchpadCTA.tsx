@@ -693,13 +693,24 @@ export default function LaunchpadCTA() {
                 className="absolute type-eyebrow rounded-[10px] transition-all"
                 style={{
                   left: r.left, top: r.top, width: r.width, height: r.height,
-                  background: charged ? "var(--c-supernova)" : "transparent",
-                  color: charged ? "#fff" : "rgba(33,33,33,0.45)",
+                  /* AT REST THIS READ AS AN EMPTY BOX.
+                     It was fully transparent with 12px text at 45% opacity
+                     saying "0 / 5" — no fill, no border, no verb. On the baked
+                     glass panel that is indistinguishable from an input row
+                     that has failed to render, and it was reported as exactly
+                     that. It now states what it is and how far off it is, with
+                     an outline so the control has an edge before it charges. */
+                  background: charged ? "var(--c-supernova)" : "rgba(255,255,255,0.30)",
+                  border: charged
+                    ? "1px solid transparent"
+                    : "1px solid rgba(33,33,33,0.28)",
+                  color: charged ? "#fff" : "rgba(33,33,33,0.72)",
+                  letterSpacing: ".14em",
                   cursor: charged ? "pointer" : "not-allowed",
                   boxShadow: charged ? "0 0 34px rgba(82,112,255,0.6)" : "none",
                 }}
               >
-                {charged ? "LAUNCH" : `${filled} / ${FIELDS.length}`}
+                {charged ? "LAUNCH" : `LAUNCH · ${filled} OF ${FIELDS.length}`}
               </button>
             );
           })()}

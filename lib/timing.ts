@@ -33,6 +33,19 @@ export type Timing = {
   sustainMs: number;
   /** once armed, this much push is a gesture */
   minPush: number;
+
+  /* ── THE ECOSYSTEM, AFTER THE ORB LANDS ───────────────────────────────
+     The descent now fires the activation itself, so everything from the orb
+     touching down to the hub handing scroll back is one unbroken run with no
+     button in the middle of it. These four numbers are that run. */
+  /** the descent's own length — the orb falling to the floor */
+  ecoDescentS: number;
+  /** the gated activation: the hub powering up, unskippable */
+  ecoActivationS: number;
+  /** hold after the activation lands, so the release is not abrupt */
+  ecoHoldMs: number;
+  /** then the nodes light and the page is handed back */
+  ecoCueDelayMs: number;
 };
 
 /** Shipped values. Editing these changes the site; the tuner does not. */
@@ -54,6 +67,12 @@ export const TIMING_DEFAULTS: Timing = {
   // only way to reach it is to keep scrolling deliberately.
   sustainMs: 2000,
   minPush: 25,
+  // 6.0417 is 145 frames at 24fps — the authored length of both clips. Change
+  // either and the strip stops scrubbing at its native rate.
+  ecoDescentS: 6.0417,
+  ecoActivationS: 6.0417,
+  ecoHoldMs: 700,
+  ecoCueDelayMs: 900,
 };
 
 /**

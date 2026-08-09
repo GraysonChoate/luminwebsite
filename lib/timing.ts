@@ -56,11 +56,23 @@ export const TIMING_DEFAULTS: Timing = {
  */
 export type HandoffOverrides = Record<string, number | null>;
 
+/**
+ * Per-clip wall-clock length for a leg, in seconds.
+ *
+ * SEPARATE FROM THE HANDOFF ON PURPOSE. The handoff decides WHICH FRAMES play
+ * and is bounded by continuity — the last frame has to match the idle it cuts
+ * to. This decides HOW LONG those frames take, which continuity does not
+ * constrain at all, because every frame still plays and the seam still lands on
+ * the same picture. Shortening a leg through the handoff means showing less of
+ * it; shortening it here means showing all of it, faster.
+ */
+export type LegSecondsOverrides = Record<string, number>;
+
 const KEY = "lumin:timing";
 
-type Store = { timing: Timing; handoff: HandoffOverrides };
+type Store = { timing: Timing; handoff: HandoffOverrides; legSeconds: LegSecondsOverrides };
 
-let store: Store = { timing: { ...TIMING_DEFAULTS }, handoff: {} };
+let store: Store = { timing: { ...TIMING_DEFAULTS }, handoff: {}, legSeconds: {} };
 let loaded = false;
 const listeners = new Set<() => void>();
 
@@ -77,6 +89,7 @@ function hydrate() {
     store = {
       timing: { ...TIMING_DEFAULTS, ...(parsed.timing ?? {}) },
       handoff: { ...(parsed.handoff ?? {}) },
+      legSeconds: { ...(parsed.legSeconds ?? {}) },
     };
   } catch {
     /* malformed or unavailable — the defaults are already in place */
@@ -115,6 +128,28 @@ export function allHandoffOverrides(): HandoffOverrides {
   return { ...store.handoff };
 }
 
+/** The live wall-clock length for a leg, or `undefined` to play at 24fps. */
+export function legSecondsOverride(file: string): number | undefined {
+  hydrate();
+  return store.legSeconds[file];
+}
+
+export function allLegSecondsOverrides(): LegSecondsOverrides {
+  hydrate();
+  return { ...store.legSeconds };
+}
+
+/** Pass `undefined` to drop the override and return the leg to authored speed. */
+export function setLegSeconds(file: string, secs: number | undefined) {
+  hydrate();
+  const next = { ...store.legSeconds };
+  if (secs === undefined) delete next[file];
+  else next[file] = secs;
+  store = { ...store, legSeconds: next };
+  persist();
+  emit();
+}
+
 export function setTiming(patch: Partial<Timing>) {
   hydrate();
   store = { ...store, timing: { ...store.timing, ...patch } };
@@ -134,7 +169,7 @@ export function setHandoff(file: string, frame: number | null | undefined) {
 }
 
 export function resetTiming() {
-  store = { timing: { ...TIMING_DEFAULTS }, handoff: {} };
+  store = { timing: { ...TIMING_DEFAULTS }, handoff: {}, legSeconds: {} };
   persist();
   emit();
 }
@@ -143,6 +178,7 @@ export function resetTiming() {
 export function isOverridden(): boolean {
   hydrate();
   if (Object.keys(store.handoff).length) return true;
+  if (Object.keys(store.legSeconds).length) return true;
   return (Object.keys(TIMING_DEFAULTS) as (keyof Timing)[]).some(
     (k) => store.timing[k] !== TIMING_DEFAULTS[k],
   );

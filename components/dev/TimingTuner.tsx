@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { STOPS, EXIT_CLIP, FPS, handoffFrame, SAFE_HANDOFF_MIN } from "@/lib/heroFilm";
 import {
-  TIMING_DEFAULTS, allHandoffOverrides, isOverridden, isTuning,
-  resetTiming, setHandoff, setTiming, subscribeTiming, timing, type Timing,
+  STOPS, EXIT_CLIP, legSecondsRange, legTargetSeconds, legRate,
+} from "@/lib/heroFilm";
+import {
+  TIMING_DEFAULTS, isOverridden, isTuning,
+  resetTiming, setLegSeconds, setTiming, subscribeTiming, timing,
+  allLegSecondsOverrides, type Timing,
 } from "@/lib/timing";
 
 /**
@@ -91,7 +94,7 @@ export default function TimingTuner() {
   // Read straight through on every render rather than memoising. The store is
   // the source of truth and a re-render is exactly when it may have changed;
   // any dependency list here is a way to show a stale marker.
-  const overrides = on ? allHandoffOverrides() : {};
+  const legOverrides = on ? allLegSecondsOverrides() : {};
 
   /** Park the film on a stop without scrolling there — the hash path already
    *  does exactly this, and Hero is listening for it. */
@@ -103,18 +106,18 @@ export default function TimingTuner() {
 
   const copy = useCallback(() => {
     const cur = timing();
-    const ov = allHandoffOverrides();
+    const ov = allLegSecondsOverrides();
     const scalars = (Object.keys(TIMING_DEFAULTS) as (keyof Timing)[])
       .map((k) => `  ${k}: ${cur[k]},${cur[k] !== TIMING_DEFAULTS[k] ? `   // was ${TIMING_DEFAULTS[k]}` : ""}`)
       .join("\n");
     const legs = Object.keys(ov).length
       ? Object.entries(ov)
-          .map(([f, v]) => `  ${JSON.stringify(f)}: ${v === null ? "null" : v},`)
+          .map(([f, v]) => `  ${JSON.stringify(f)}: ${(+v).toFixed(2)},`)
           .join("\n")
-      : "  // (no leg overrides)";
+      : "  // (no leg overrides — every leg at authored 24fps)";
     const out =
       `// lib/timing.ts — TIMING_DEFAULTS\n${scalars}\n\n` +
-      `// lib/heroFilm.ts — HANDOFF_FRAME (merge these in)\n${legs}`;
+      `// lib/heroFilm.ts — LEG_SECONDS, wall-clock length per leg\n${legs}`;
     navigator.clipboard?.writeText(out).catch(() => {});
     console.log(out);
     setCopied(true);
@@ -237,39 +240,39 @@ export default function TimingTuner() {
 
       <div className="grp"><b>3 · Travelling</b> <em>seconds · blank = default</em></div>
       <div className="note">
-        How much of each transition plays before it cuts to the next stop&apos;s
-        idle. Grey is the SAFE RANGE: go below it and the last frame no longer
-        matches the idle, so the cut shows. Values are clamped to it.
+        How long each transition takes. Every frame still plays and it still
+        ends on the same picture — shorter just means faster, so the cut into
+        the next stop is never at risk. Grey shows the speed once it differs
+        from the authored 24fps.
       </div>
       {LEGS.map((leg, i) => {
-        const cur = handoffFrame(leg.file, leg.frames);
-        const isOvr = Object.prototype.hasOwnProperty.call(overrides, leg.file);
-        const maxS = leg.frames / FPS;
-        // A leg cannot simply be shortened: ending early cuts straight into the
-        // destination's idle, so the last frame played has to already look like
-        // it. Clamping here is the difference between a tuner and a trap.
-        const safeF = SAFE_HANDOFF_MIN[leg.file] ?? 1;
-        const minS = safeF / FPS;
+        const { min, max, natural } = legSecondsRange(leg.file, leg.frames);
+        const cur = legTargetSeconds(leg.file, leg.frames);
+        const rate = legRate(leg.file, leg.frames);
+        const isOvr = Object.prototype.hasOwnProperty.call(legOverrides, leg.file);
         return (
           <label
             key={leg.file}
-            title={`${leg.file}\nsafe range ${minS.toFixed(2)}–${maxS.toFixed(2)}s (${safeF}–${leg.frames}f)\nbelow ${minS.toFixed(2)}s the cut into the next idle becomes visible`}
+            title={
+              `${leg.file}\n` +
+              `authored length ${natural.toFixed(2)}s at 24fps\n` +
+              `range ${min.toFixed(2)}–${max.toFixed(2)}s (4x fast – 4x slow)\n` +
+              `every frame still plays; only the speed changes`
+            }
           >
             <span><i className="n">{i + 1}</i>{leg.label}</span>
             <input
               className={isOvr ? "ovr" : ""}
-              type="number" step={0.05} min={minS} max={maxS} onWheel={noSpin}
-              value={(cur / FPS).toFixed(2)}
+              type="number" step={0.05} min={min} max={max} onWheel={noSpin}
+              value={cur.toFixed(2)}
               onChange={(e) => {
-                if (e.target.value === "") { setHandoff(leg.file, undefined); return; }
+                if (e.target.value === "") { setLegSeconds(leg.file, undefined); return; }
                 const s = parseFloat(e.target.value);
-                if (isNaN(s)) return;
-                const f = Math.max(safeF, Math.min(leg.frames, Math.round(s * FPS)));
-                // landing on the clip's own end IS "play to the end"
-                setHandoff(leg.file, f >= leg.frames ? null : f);
+                if (isNaN(s) || s <= 0) return;
+                setLegSeconds(leg.file, Math.max(min, Math.min(max, s)));
               }}
             />
-            <b className="u">{minS.toFixed(1)}–{maxS.toFixed(1)}</b>
+            <b className="u">{rate === 1 ? `${natural.toFixed(1)}s` : `${rate.toFixed(2)}×`}</b>
           </label>
         );
       })}

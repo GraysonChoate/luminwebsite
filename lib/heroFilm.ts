@@ -1,5 +1,5 @@
 import MANIFEST from "@/lib/sequence-manifest.json";
-import { handoffOverride } from "@/lib/timing";
+import { handoffOverride, legSecondsOverride } from "@/lib/timing";
 
 /**
  * THE APPROVED HERO FILM — sequence data.
@@ -421,6 +421,56 @@ export const handoffFrame = (file: string, frames: number) => {
 
 /** travel time for a leg, in seconds, from the clip's own frame count */
 export const legSeconds = (frames: number) => frames / FPS;
+
+/**
+ * ── A LEG'S LENGTH AND A LEG'S FOOTAGE ARE TWO DIFFERENT DIALS ───────────
+ *
+ * `handoffFrame` says which frames play, and it is fenced in by continuity:
+ * the last frame has to match the idle it cuts to, which is what
+ * `SAFE_HANDOFF_MIN` measures. That makes it a poor way to shorten a leg —
+ * past a few tenths of a second the only way to buy time is to break the seam.
+ *
+ * Speed is not fenced in that way. Every frame still plays and the leg still
+ * ends on the same picture, so the seam is untouched no matter how fast it
+ * runs. A leg can therefore be made as short as the footage can bear to be
+ * watched, rather than as short as the cut allows.
+ *
+ * The rate applies identically in reverse: the reversed derivative plays the
+ * same span of media time (`frames - (frames - cut)`), so one number per clip
+ * covers both directions.
+ */
+const RATE_MIN = 0.25;
+/** Above ~4x a 1080p stream starts dropping frames on modest hardware, and the
+ *  motion stops reading as a camera move. Held here rather than at the input so
+ *  a pasted config cannot exceed it either. */
+const RATE_MAX = 4;
+
+/** the leg's length if it plays at the authored 24fps — its natural duration */
+export const legNaturalSeconds = (file: string, frames: number) =>
+  handoffFrame(file, frames) / FPS;
+
+/** how long the leg should actually take, honouring any override */
+export const legTargetSeconds = (file: string, frames: number) => {
+  const natural = legNaturalSeconds(file, frames);
+  const want = legSecondsOverride(file);
+  if (want === undefined || !(want > 0)) return natural;
+  // clamp through the rate so the bound is the same one the player enforces
+  return natural / Math.min(RATE_MAX, Math.max(RATE_MIN, natural / want));
+};
+
+/** what to set `video.playbackRate` to for this leg. 1 = authored speed. */
+export const legRate = (file: string, frames: number) => {
+  const natural = legNaturalSeconds(file, frames);
+  const want = legSecondsOverride(file);
+  if (want === undefined || !(want > 0)) return 1;
+  return Math.min(RATE_MAX, Math.max(RATE_MIN, natural / want));
+};
+
+/** the shortest and longest a leg can be made, given the rate bounds */
+export const legSecondsRange = (file: string, frames: number) => {
+  const natural = legNaturalSeconds(file, frames);
+  return { min: natural / RATE_MAX, max: natural / RATE_MIN, natural };
+};
 
 /**
  * The opening orb idle, which loops before the first gesture.

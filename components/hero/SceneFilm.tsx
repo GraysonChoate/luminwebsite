@@ -1,7 +1,9 @@
 "use client";
 
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { STOPS, EXIT_CLIP, clipSrc, FPS, ORB_IDLE, handoffFrame } from "@/lib/heroFilm";
+import {
+  STOPS, EXIT_CLIP, clipSrc, FPS, ORB_IDLE, handoffFrame, legRate, legTargetSeconds,
+} from "@/lib/heroFilm";
 import { timing } from "@/lib/timing";
 
 /**
@@ -276,6 +278,7 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
     // NATIVE looping. A timer that resets currentTime produces a visible hitch
     // at every wrap; the `loop` attribute wraps inside the decoder.
     back.loop = true;
+    back.playbackRate = 1;      // a leg's rate must never leak into an idle
     back.currentTime = 0;
     safePlay(back);
     applyFocal(focalOf(idx));
@@ -316,6 +319,14 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
         if (tok !== token.current) return;
       }
     }
+    // SPEED, NOT TRIM. Every frame of the leg still plays and it still ends on
+    // the frame the seam was measured at — only the wall clock changes. Media
+    // time is unaffected, so `startAt`/`endAt` stay in frames/FPS.
+    //
+    // SET AFTER THE LOAD, NEVER BEFORE IT. `decodeFirstFrame` calls `load()`,
+    // and load() resets playbackRate to defaultPlaybackRate — so assigning it
+    // any earlier is silently thrown away and the leg plays at 1x.
+    back.playbackRate = legRate(leg.file, leg.frames);
     safePlay(back);
     swap();
 
@@ -396,6 +407,7 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
       // the WRONG element forward.
       if (tok !== token.current || back !== backEl()) return;
       back.loop = true;
+      back.playbackRate = 1;
       back.currentTime = 0;
       safePlay(back);
       applyFocal(focalOf(idx));
@@ -422,7 +434,10 @@ const SceneFilm = forwardRef<SceneFilmHandle, {
     // be stuck — just looking at a moving picture instead of a frozen one.
     legSeconds: (from, to, dir) => {
       const leg = legClip(from, to, dir);
-      return handoffFrame(leg.file, leg.frames) / FPS;
+      // WALL CLOCK, not media time: the scroll tween has to finish when the
+      // picture does, so a leg played at 2x must report half its natural length
+      // or the tween would still be running after the film had arrived.
+      return legTargetSeconds(leg.file, leg.frames);
     },
   }));
 

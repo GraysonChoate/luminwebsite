@@ -551,6 +551,23 @@ export type NodeAnchor = {
   y: number;
   /** no connector stem at all — the brief simply sits centered */
   centered?: boolean;
+  /**
+   * WHICH WAY THE CONNECTOR LEAVES THE CARD.
+   *
+   * Every brief parks on the same shelf at the bottom of the frame now, so the
+   * card no longer moves toward its object — the LINE has to do that work, and
+   * the right path depends on where the object sits relative to a fixed card.
+   *
+   *   "up"        straight down from the object into the card's top edge.
+   *               Correct when the object is more or less above the shelf.
+   *   "left-up"   out of the card's LEFT edge, along, then up to the object.
+   *   "right-up"  the same to the right.
+   *
+   * A side exit exists so a line to something far off to one side runs along
+   * the floor beside the card rather than diagonally across the middle of the
+   * shot. Default is "up".
+   */
+  dock?: "up" | "left-up" | "right-up";
 };
 
 /**
@@ -570,21 +587,24 @@ export type NodeAnchor = {
  * camera, and it removes a whole class of drift bugs with it.
  */
 export const NODES: Record<string, NodeAnchor[]> = {
+  // Loops alone. Core moved to `command-asset`, where the laptop it actually
+  // describes is on screen.
   "check-in": [
-    { product: "Loops", x: 870, y: 516 },   // the check-in tablet on the counter
-    { product: "Core", x: 1225, y: 470 },   // the reception workstation screen
+    { product: "Loops", x: 870, y: 516, dock: "left-up" },   // the check-in tablet
   ],
   connect: [{ product: "Connect", x: 800, y: 400 }],           // the iMac on the desk
+  // Command Center is not shown here any more; Core takes the laptop.
   "command-asset": [
-    { product: "Command Center", x: 510, y: 500 },             // the manager's tablet
-    { product: "Asset Management", x: 1560, y: 720 },          // the floor equipment through the glass
+    { product: "Core", x: 700, y: 590, dock: "up" },              // the laptop on the desk
+    { product: "Asset Management", x: 1620, y: 610, dock: "right-up" }, // the selectorised machines through the glass
   ],
-  academy: [{ product: "Academy", x: 1120, y: 580 }],          // the trainer's tablet
-  trainer: [{ product: "Trainer", x: 1010, y: 524 }],          // the coach's tablet
-  // Centered, and deliberately stemless: the approved composition rules say
-  // Companion has no connector to any one machine, because it is the floor
-  // itself that is responsive, not a single unit.
-  companion: [{ product: "Companion", x: 960, y: 540, centered: true }],
+  academy: [{ product: "Academy", x: 1150, y: 492 }],          // the tablet in her hands, not her waist
+  trainer: [{ product: "Trainer", x: 1005, y: 420 }],          // the tablet the coach is holding up
+  // NOTE: this overrides the approved composition rule that Companion is
+  // stemless — the rule's reasoning was that the responsive thing is the floor
+  // rather than any single unit. It now points at the weight stack of the
+  // machine on the left, by direction.
+  companion: [{ product: "Companion", x: 660, y: 555, dock: "left-up" }],
   station: [{ product: "Station", x: 910, y: 500 }],           // the Station display
   studio: [{ product: "Studio", x: 310, y: 280 }],             // the class screen on the wall
   fuel: [{ product: "Fuel", x: 960, y: 580 }],                 // the phone

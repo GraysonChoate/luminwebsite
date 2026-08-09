@@ -166,8 +166,14 @@ export default function Hero() {
       const m = /^#product-(.+)$/.exec(window.location.hash);
       if (!m) return -1;
       const want = m[1].toLowerCase();
+      /* Match against the nodes actually RENDERED at each stop, not the
+         manifest's product list. Core moved from check-in to command-asset, and
+         the manifest still lists it under check-in — so matching on that would
+         send `#product-core` to a scene that no longer shows it. NODES is what
+         the visitor sees, which makes it the only honest source here. */
+      const slug = (v: string) => v.toLowerCase().replace(/\s+/g, "-");
       return STOPS.findIndex(
-        (st) => st.id === want || st.products.some((pr) => pr.toLowerCase().replace(/\s+/g, "-") === want),
+        (st) => st.id === want || (NODES[st.id] ?? []).some((nd) => slug(nd.product) === want),
       );
     };
     const initialStop = stopFromHash();
@@ -471,26 +477,30 @@ export default function Hero() {
                 const cardTop = groupTop + (asRow ? 0 : i * (cardH + PAIR.gap));
                 const href = nd.product.toLowerCase().replace(/\s+/g, "-");
 
-                /* ── THE SHORTEST HONEST PATH TO THE OBJECT ─────────────────
-                   The old elbow always left the card SIDEWAYS and then ran
-                   across the frame at the card's mid-height, which on Trainer
-                   meant drawing a line straight across the person the card is
-                   about. With the card parked at the bottom, almost every
-                   object is above it — so the line drops from the node and
-                   enters the card's TOP edge, docking at the x nearest the
-                   object rather than at a fixed corner. It crosses only the
-                   empty floor between them.
+                /* ── THE LINE DOES THE POINTING NOW ────────────────────────
+                   The card sits on a fixed shelf, so it no longer moves toward
+                   its object — the connector has to, and which path reads best
+                   depends on where the object is. `dock` says, per node:
 
-                   An object level with or below the card (nothing today, but
-                   the anchors are data) keeps a side dock so the line still
-                   never enters the card. */
-                const above = pt.top < cardTop - 28;
+                     "up"        drop from the object into the card's TOP edge,
+                                 docking at the x nearest it. For anything more
+                                 or less above the shelf.
+                     "left-up"   leave the card's LEFT edge, run along, then up.
+                     "right-up"  the same to the right.
+
+                   A side exit keeps a line to something off to one side running
+                   along the floor beside the card instead of cutting diagonally
+                   across the middle of the shot — which is what the old fixed
+                   elbow did straight across the trainer. */
+                const mid = cardTop + cardH / 2;
+                const dockMode = nd.dock ?? "up";
                 const dockX = clamp(pt.left, cardLeft + 20, cardLeft + cardW - 20);
-                const dockRight = pt.left >= cardLeft + cardW / 2;
-                const sideX = dockRight ? cardLeft + cardW : cardLeft;
-                const points = above
-                  ? `${pt.left},${pt.top} ${pt.left},${cardTop - 26} ${dockX},${cardTop}`
-                  : `${pt.left},${pt.top} ${dockRight ? sideX + 22 : sideX - 22},${cardTop + cardH / 2} ${sideX},${cardTop + cardH / 2}`;
+                const points =
+                  dockMode === "left-up"
+                    ? `${pt.left},${pt.top} ${pt.left},${mid} ${cardLeft},${mid}`
+                    : dockMode === "right-up"
+                      ? `${pt.left},${pt.top} ${pt.left},${mid} ${cardLeft + cardW},${mid}`
+                      : `${pt.left},${pt.top} ${pt.left},${cardTop - 26} ${dockX},${cardTop}`;
 
                 return (
                   <Fragment key={nd.product}>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLenis } from "@/components/SmoothScroll";
 import FrameScrubber from "@/components/ui/FrameScrubber";
+import { ECO_PRODUCTS } from "@/lib/ecoProducts";
 
 /**
  * The Launchpad CTA — the terminal state. Scroll's lifecycle ENDS here.
@@ -221,15 +222,16 @@ const FIELDS: Field[] = [
     ],
   },
   {
-    id: "goals", label: "Biggest goals — pick any", type: "choice", multi: true,
-    options: [
-      "Keep members longer",
-      "Grow membership",
-      "Raise coaching quality",
-      "Free up staff time",
-      "Grow revenue per member",
-      "Not sure yet",
-    ],
+    /* THE CATALOG ASKS FOR ITSELF.
+       This was "Biggest goals", a fixed list of outcomes. What sales can act on
+       is which PRODUCTS someone came for, and the site already has a canonical
+       list of those — `ECO_PRODUCTS`, the same eleven briefs the ecosystem
+       nodes open. Deriving the options from it rather than retyping them means
+       a product added to the catalog appears here on its own, and one renamed
+       cannot end up with two names on the site. Order is the catalog's own:
+       the six Lumin Pro products, then the five Lumin One. */
+    id: "products", label: "Which products interest you?", type: "choice", multi: true,
+    options: [...ECO_PRODUCTS.map((p) => p.label), "Not sure yet"],
   },
 ];
 

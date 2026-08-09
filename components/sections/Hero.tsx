@@ -40,17 +40,13 @@ import { HERO_TO_PAGE } from "@/lib/productPages";
 const ANCHORS = STOPS.map((_, i) => (i + 1) / (STOPS.length + 1));
 
 /**
- * ONE CARD, USED EVERYWHERE.
+ * ONE CARD, ONE SHELF, USED EVERYWHERE.
  *
- * A paired stop is one composition: side by side when it fits, otherwise a
- * centered stack. Both cases stay horizontally centered as a GROUP.
- *
- * The card itself is now identical whether it appears alone or in a pair. It
- * used to differ in width, height, padding, gap, type scale and media size, so
- * Station and Connect were visibly different objects rather than the same
- * object twice — and a paired card was pinned to a FIXED height (226 in a row,
- * 178 stacked) that had nothing to do with its content. Height is measured now,
- * exactly as the single card's already was, and the two fixed heights are gone.
+ * There is a single layout for briefs now — a centred row sitting just above
+ * the scroll prompt — rather than one code path for a lone card and another
+ * for a pair. The two used to disagree about width, height, padding, gap, type
+ * scale and vertical placement, so a stop with one product and a stop with two
+ * looked like different designs.
  */
 const CARD_W = 300;
 const PAIR = { rowBreakpoint: 1024, gap: 18 };
@@ -129,7 +125,6 @@ export default function Hero() {
    * guess that will drift the next time a brief is reworded. Measuring is the
    * only version of this that stays true.
    */
-  const briefRef = useRef<HTMLAnchorElement>(null);
   const [briefH, setBriefH] = useState(0);
 
   useEffect(() => {
@@ -350,7 +345,6 @@ export default function Hero() {
 
   const stop = sceneIdx >= 0 ? STOPS[sceneIdx] : undefined;
   const nodes: NodeAnchor[] = stop ? NODES[stop.id] ?? [] : [];
-  const paired = nodes.length > 1;
 
   const renderBriefChildren = (product: string, brief: Brief | undefined) => brief ? (
     <>
@@ -435,37 +429,76 @@ export default function Hero() {
                hover/focus, via the CSS the approved design already uses. */}
         {vp.w > 0 && stop && nodes.length > 0 && (() => {
           const focal = stop.focal;
+          const count = nodes.length;
+          const avail = vp.w - safePad * 2;
+          const cardH = briefH || CARD_H_ESTIMATE;
 
-          if (paired) {
-            const cardW = Math.min(CARD_W, vp.w - safePad * 2);
-            const rowW = cardW * nodes.length + PAIR.gap * (nodes.length - 1);
-            const asRow = vp.w >= PAIR.rowBreakpoint && vp.w - safePad * 2 >= rowW;
-            // MEASURED, exactly like the single card — see CARD_H_ESTIMATE.
-            const cardH = briefH || CARD_H_ESTIMATE;
-            const groupW = asRow ? rowW : cardW;
-            const groupH = asRow ? cardH : nodes.length * cardH + (nodes.length - 1) * PAIR.gap;
-            const groupLeft = clamp((vp.w - groupW) / 2, safePad, Math.max(safePad, vp.w - groupW - safePad));
-            const groupTop = clamp(vp.h * 0.26, topSafe, Math.max(topSafe, vp.h - bottomSafe - groupH));
+          /* ── ONE ROW, ALWAYS IN THE SAME PLACE ────────────────────────────
+             Every brief used to be positioned RELATIVE TO THE OBJECT it points
+             at: a pair sat at 26% of the viewport height, a lone card was
+             offset ±170-190px from its anchor, and Companion was pinned at 46%.
+             So the card landed somewhere different at every stop, and finding it
+             was part of the work of reading it. Worse, an object high in frame
+             pushed its card down over the middle of the scene.
 
-            return (
-              <div key={stop.id} className="pointer-events-none absolute inset-0 z-[4]">
-                {nodes.map((n, i) => {
-                  const brief = briefFor(n.product);
-                  const pt = coverPoint(vp.w, vp.h, n.x, n.y, focal);
-                  const tone = brief?.suite === "LUMIN ONE" ? "one" : "pro";
-                  const cardLeft = groupLeft + (asRow ? i * (cardW + PAIR.gap) : 0);
-                  const cardTop = groupTop + (asRow ? 0 : i * (cardH + PAIR.gap));
-                  const dockRight = pt.left >= cardLeft + cardW / 2;
-                  const dockX = dockRight ? cardLeft + cardW : cardLeft;
-                  const dockY = cardTop + cardH / 2;
-                  const bend = dockRight ? dockX + 20 : dockX - 20;
-                  const href = n.product.toLowerCase().replace(/\s+/g, "-");
-                  return (
-                    <Fragment key={n.product}>
-                      {/* The elbow docks on the card EDGE and never enters it,
-                          so no line can cross the text inside. */}
+             Now there is one shelf: the row is bottom-aligned just above the
+             scroll prompt and centred on it, so the card is in the same place at
+             every stop and sits in the quietest part of the frame — under the
+             action, over the floor. Several cards go side by side and the GROUP
+             is what stays centred, so the prompt below always reads as belonging
+             to the whole set. Only a viewport too narrow to keep them readable
+             falls back to stacking. */
+          const MIN_ROW_CARD_W = 236;
+          const fitW = Math.floor((avail - PAIR.gap * (count - 1)) / count);
+          const asRow = count === 1 || fitW >= MIN_ROW_CARD_W;
+          const cardW = Math.min(CARD_W, asRow ? fitW : avail);
+          const groupW = asRow ? cardW * count + PAIR.gap * (count - 1) : cardW;
+          const groupH = asRow ? cardH : count * cardH + (count - 1) * PAIR.gap;
+          const groupLeft = Math.round(
+            clamp((vp.w - groupW) / 2, safePad, Math.max(safePad, vp.w - groupW - safePad)),
+          );
+          const groupTop = Math.round(
+            clamp(vp.h - bottomSafe - groupH, topSafe, Math.max(topSafe, vp.h - bottomSafe - groupH)),
+          );
+
+          return (
+            <div key={stop.id} className="pointer-events-none absolute inset-0 z-[4]">
+              {nodes.map((nd, i) => {
+                const brief = briefFor(nd.product);
+                const pt = coverPoint(vp.w, vp.h, nd.x, nd.y, focal);
+                const tone = brief?.suite === "LUMIN ONE" ? "one" : "pro";
+                const cardLeft = groupLeft + (asRow ? i * (cardW + PAIR.gap) : 0);
+                const cardTop = groupTop + (asRow ? 0 : i * (cardH + PAIR.gap));
+                const href = nd.product.toLowerCase().replace(/\s+/g, "-");
+
+                /* ── THE SHORTEST HONEST PATH TO THE OBJECT ─────────────────
+                   The old elbow always left the card SIDEWAYS and then ran
+                   across the frame at the card's mid-height, which on Trainer
+                   meant drawing a line straight across the person the card is
+                   about. With the card parked at the bottom, almost every
+                   object is above it — so the line drops from the node and
+                   enters the card's TOP edge, docking at the x nearest the
+                   object rather than at a fixed corner. It crosses only the
+                   empty floor between them.
+
+                   An object level with or below the card (nothing today, but
+                   the anchors are data) keeps a side dock so the line still
+                   never enters the card. */
+                const above = pt.top < cardTop - 28;
+                const dockX = clamp(pt.left, cardLeft + 20, cardLeft + cardW - 20);
+                const dockRight = pt.left >= cardLeft + cardW / 2;
+                const sideX = dockRight ? cardLeft + cardW : cardLeft;
+                const points = above
+                  ? `${pt.left},${pt.top} ${pt.left},${cardTop - 26} ${dockX},${cardTop}`
+                  : `${pt.left},${pt.top} ${dockRight ? sideX + 22 : sideX - 22},${cardTop + cardH / 2} ${sideX},${cardTop + cardH / 2}`;
+
+                return (
+                  <Fragment key={nd.product}>
+                    {/* Companion is stemless — no connector to any one machine,
+                        because the responsive thing is the floor itself. */}
+                    {!nd.centered && (
                       <svg className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-                        <polyline points={`${pt.left},${pt.top} ${bend},${dockY} ${dockX},${dockY}`}
+                        <polyline points={points}
                           fill="none" pathLength={1}
                           stroke={tone === "one" ? "rgba(176,118,214,0.68)" : "rgba(116,174,255,0.64)"}
                           strokeWidth="1" className="hero-cue-line"
@@ -473,63 +506,22 @@ export default function Hero() {
                         <circle cx={pt.left} cy={pt.top} r="4.5" fill="none" stroke={tone === "one" ? "#f1dcff" : "#cfe2ff"} strokeWidth="1.4" className="hero-cue-ring" />
                         <circle cx={pt.left} cy={pt.top} r="3" fill={tone === "one" ? "#d9b8f0" : "var(--c-supernova)"} className="hero-cue-core" />
                       </svg>
-                      <a ref={i === 0 ? briefRef : undefined}
-                        href={`/products/${HERO_TO_PAGE[href] ?? href}`}
-                        onClick={() => rememberReturn(`#product-${stop.id}`)}
-                        className={`hero-brief pointer-events-auto absolute${brief ? " hero-brief--hud" : ""}`}
-                        data-side="r" data-suite={tone} data-product={href} data-layout={asRow ? "row" : "stack"}
-                        /* `minHeight`, never `height`: the pair matches the
-                           taller of the two and the taller one is never clipped */
-                        style={{ position: "absolute", left: cardLeft, top: cardTop, width: cardW, minHeight: briefH || undefined }}>
-                        {renderBriefChildren(n.product, brief)}
-                      </a>
-                    </Fragment>
-                  );
-                })}
-              </div>
-            );
-          }
-
-          const n = nodes[0];
-          const brief = briefFor(n.product);
-          const pt = coverPoint(vp.w, vp.h, n.x, n.y, focal);
-          const tone = brief?.suite === "LUMIN ONE" ? "one" : "pro";
-          // The SAME width a paired card gets — this was 410 against their 360.
-          const briefW = Math.min(CARD_W, vp.w - safePad * 2);
-          // Measured on the previous paint; the first paint of a stop falls back
-          // to a deliberately GENEROUS estimate, so the card is never placed too
-          // low and then corrected upward — it errs high and settles down.
-          const h = briefH || CARD_H_ESTIMATE;
-          // Every brief is horizontally centered; the anchor only ever decides
-          // which SIDE the connector docks on, never where the card sits.
-          const cy = clamp(pt.top + (n.y > SRC_H * 0.55 ? -170 : 190), topSafe + h / 2, vp.h - bottomSafe - h / 2);
-          const dockRight = pt.left >= vp.w / 2;
-          const dockX = dockRight ? vp.w / 2 + briefW / 2 : vp.w / 2 - briefW / 2;
-          const bend = dockRight ? dockX + 22 : dockX - 22;
-          const href = n.product.toLowerCase().replace(/\s+/g, "-");
-
-          return (
-            <div key={stop.id} className="pointer-events-none absolute inset-0 z-[4]">
-              {/* Companion is centered AND stemless — no connector to any one
-                  machine, because the responsive thing is the floor itself. */}
-              {!n.centered && (
-                <svg className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
-                  <polyline points={`${pt.left},${pt.top} ${bend},${pt.top} ${dockX},${cy}`}
-                    fill="none" pathLength={1}
-                    stroke={tone === "one" ? "rgba(176,118,214,0.68)" : "rgba(116,174,255,0.64)"}
-                    strokeWidth="1" className="hero-cue-line"
-                    style={{ filter: tone === "one" ? "drop-shadow(0 0 6px rgba(134,51,153,0.72))" : "drop-shadow(0 0 5px rgba(65,128,255,0.7))" }} />
-                  <circle cx={pt.left} cy={pt.top} r="4.5" fill="none" stroke={tone === "one" ? "#f1dcff" : "#cfe2ff"} strokeWidth="1.4" className="hero-cue-ring" />
-                  <circle cx={pt.left} cy={pt.top} r="3" fill={tone === "one" ? "#d9b8f0" : "var(--c-supernova)"} className="hero-cue-core" />
-                </svg>
-              )}
-              <a ref={briefRef} href={`/products/${HERO_TO_PAGE[href] ?? href}`}
-                onClick={() => rememberReturn(`#product-${stop.id}`)}
-                className={`hero-brief pointer-events-auto absolute${brief ? " hero-brief--hud" : ""} hero-brief--centered`}
-                data-side="center" data-suite={tone} data-product={href}
-                style={{ position: "absolute", left: "50%", top: n.centered ? "46%" : cy, width: briefW, transform: "translate(-50%, -50%)" }}>
-                {renderBriefChildren(n.product, brief)}
-              </a>
+                    )}
+                    <a
+                      href={`/products/${HERO_TO_PAGE[href] ?? href}`}
+                      onClick={() => rememberReturn(`#product-${stop.id}`)}
+                      className={`hero-brief pointer-events-auto absolute${brief ? " hero-brief--hud" : ""}`}
+                      /* every card is `data-side="r"` now: they are all placed
+                         by left/top with no transform, so the side-aware
+                         entrances (which restate a transform) must not apply */
+                      data-side="r" data-suite={tone} data-product={href}
+                      data-layout={asRow ? "row" : "stack"}
+                      style={{ position: "absolute", left: cardLeft, top: cardTop, width: cardW, minHeight: briefH || undefined }}>
+                      {renderBriefChildren(nd.product, brief)}
+                    </a>
+                  </Fragment>
+                );
+              })}
             </div>
           );
         })()}

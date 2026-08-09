@@ -39,9 +39,24 @@ import { HERO_TO_PAGE } from "@/lib/productPages";
  *  headroom so the last stop is not sitting on the exit boundary. */
 const ANCHORS = STOPS.map((_, i) => (i + 1) / (STOPS.length + 1));
 
-/** a paired stop is one composition: side by side when it fits, otherwise a
- *  centered stack. Both cases stay horizontally centered as a GROUP. */
-const PAIR = { rowBreakpoint: 1024, cardWidth: 360, cardHeight: 226, stackedCardHeight: 178, gap: 18 };
+/**
+ * ONE CARD, USED EVERYWHERE.
+ *
+ * A paired stop is one composition: side by side when it fits, otherwise a
+ * centered stack. Both cases stay horizontally centered as a GROUP.
+ *
+ * The card itself is now identical whether it appears alone or in a pair. It
+ * used to differ in width, height, padding, gap, type scale and media size, so
+ * Station and Connect were visibly different objects rather than the same
+ * object twice — and a paired card was pinned to a FIXED height (226 in a row,
+ * 178 stacked) that had nothing to do with its content. Height is measured now,
+ * exactly as the single card's already was, and the two fixed heights are gone.
+ */
+const CARD_W = 360;
+const PAIR = { rowBreakpoint: 1024, gap: 18 };
+/** used only for the first paint of a stop, before the real height is known;
+ *  deliberately generous so a card errs high and settles down */
+const CARD_H_ESTIMATE = 300;
 
 /** map a source-space point to screen, matching object-fit:cover + object-position */
 function coverPoint(vw: number, vh: number, sx: number, sy: number, focalPct: number) {
@@ -341,13 +356,12 @@ export default function Hero() {
         <i /><i /><i /><i />
       </span>
       <span className="hero-brief-scan" aria-hidden="true" />
+      {/* The topline carries the suite mark ALONE, on the right. The rail that
+          used to sit there ("X powers Y") was the third piece of taxonomy on a
+          card that already names the product and lists its specs, and at this
+          width it truncated more often than it read. */}
       <span className="hero-brief-topline">
         <span className="hero-brief-tag">{brief.suite}</span>
-        <span className="hero-brief-rail" aria-label={`${brief.rail[0]} powers ${brief.rail[1]}`}>
-          <span>{brief.rail[0]}</span>
-          <i aria-hidden="true" />
-          <strong>{brief.rail[1]}</strong>
-        </span>
       </span>
       <span className="hero-brief-main">
         <span className="hero-brief-copy">
@@ -361,10 +375,9 @@ export default function Hero() {
           <span className="hero-brief-media-core" />
         </span>
       </span>
-      <span className="hero-brief-cta">
-        {brief.cta}
-        <span aria-hidden="true">›</span>
-      </span>
+      {/* No CTA row. The whole card is the link — the "EXPLORE X ›" line was
+          restating that in words under a card that already reads as clickable,
+          and it was the tallest thing on the card after the media panel. */}
     </>
   ) : (
     <>
@@ -412,10 +425,11 @@ export default function Hero() {
           const focal = stop.focal;
 
           if (paired) {
-            const rowW = PAIR.cardWidth * nodes.length + PAIR.gap * (nodes.length - 1);
+            const cardW = Math.min(CARD_W, vp.w - safePad * 2);
+            const rowW = cardW * nodes.length + PAIR.gap * (nodes.length - 1);
             const asRow = vp.w >= PAIR.rowBreakpoint && vp.w - safePad * 2 >= rowW;
-            const cardW = asRow ? PAIR.cardWidth : Math.min(PAIR.cardWidth, vp.w - safePad * 2);
-            const cardH = asRow ? PAIR.cardHeight : PAIR.stackedCardHeight;
+            // MEASURED, exactly like the single card — see CARD_H_ESTIMATE.
+            const cardH = briefH || CARD_H_ESTIMATE;
             const groupW = asRow ? rowW : cardW;
             const groupH = asRow ? cardH : nodes.length * cardH + (nodes.length - 1) * PAIR.gap;
             const groupLeft = clamp((vp.w - groupW) / 2, safePad, Math.max(safePad, vp.w - groupW - safePad));
@@ -447,11 +461,14 @@ export default function Hero() {
                         <circle cx={pt.left} cy={pt.top} r="4.5" fill="none" stroke={tone === "one" ? "#f1dcff" : "#cfe2ff"} strokeWidth="1.4" className="hero-cue-ring" />
                         <circle cx={pt.left} cy={pt.top} r="3" fill={tone === "one" ? "#d9b8f0" : "var(--c-supernova)"} className="hero-cue-core" />
                       </svg>
-                      <a href={`/products/${HERO_TO_PAGE[href] ?? href}`}
+                      <a ref={i === 0 ? briefRef : undefined}
+                        href={`/products/${HERO_TO_PAGE[href] ?? href}`}
                         onClick={() => rememberReturn(`#product-${stop.id}`)}
-                        className={`hero-brief pointer-events-auto absolute${brief ? " hero-brief--hud hero-brief--grouped" : ""}`}
+                        className={`hero-brief pointer-events-auto absolute${brief ? " hero-brief--hud" : ""}`}
                         data-side="r" data-suite={tone} data-product={href} data-layout={asRow ? "row" : "stack"}
-                        style={{ position: "absolute", left: cardLeft, top: cardTop, width: cardW, height: cardH }}>
+                        /* no `height`: the card sizes to its content and the
+                           layout maths reads that measurement back */
+                        style={{ position: "absolute", left: cardLeft, top: cardTop, width: cardW }}>
                         {renderBriefChildren(n.product, brief)}
                       </a>
                     </Fragment>
@@ -465,11 +482,12 @@ export default function Hero() {
           const brief = briefFor(n.product);
           const pt = coverPoint(vp.w, vp.h, n.x, n.y, focal);
           const tone = brief?.suite === "LUMIN ONE" ? "one" : "pro";
-          const briefW = vp.w <= 640 ? Math.min(vp.w - safePad * 2, 360) : Math.min(410, vp.w - 40);
+          // The SAME width a paired card gets — this was 410 against their 360.
+          const briefW = Math.min(CARD_W, vp.w - safePad * 2);
           // Measured on the previous paint; the first paint of a stop falls back
           // to a deliberately GENEROUS estimate, so the card is never placed too
           // low and then corrected upward — it errs high and settles down.
-          const h = briefH || (vp.w <= 640 ? 360 : 280);
+          const h = briefH || CARD_H_ESTIMATE;
           // Every brief is horizontally centered; the anchor only ever decides
           // which SIDE the connector docks on, never where the card sits.
           const cy = clamp(pt.top + (n.y > SRC_H * 0.55 ? -170 : 190), topSafe + h / 2, vp.h - bottomSafe - h / 2);

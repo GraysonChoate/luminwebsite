@@ -110,11 +110,20 @@ export default function TimingTuner() {
     const scalars = (Object.keys(TIMING_DEFAULTS) as (keyof Timing)[])
       .map((k) => `  ${k}: ${cur[k]},${cur[k] !== TIMING_DEFAULTS[k] ? `   // was ${TIMING_DEFAULTS[k]}` : ""}`)
       .join("\n");
-    const legs = Object.keys(ov).length
-      ? Object.entries(ov)
-          .map(([f, v]) => `  ${JSON.stringify(f)}: ${(+v).toFixed(2)},`)
-          .join("\n")
-      : "  // (no leg overrides — every leg at authored 24fps)";
+    /* EMIT THE EFFECTIVE VALUE FOR EVERY LEG, NOT JUST THE CHANGED ONES.
+       This used to print only the localStorage overrides, so once a dialled-in
+       set was baked into LEG_SECONDS the button reported "no leg overrides" —
+       which reads as "every leg is at authored speed" and is the exact opposite
+       of the truth. Pasting that back would have silently reverted the table.
+       Printing the whole table means the output is always a complete,
+       paste-over-the-top replacement. */
+    const legs = LEGS.map((leg) => {
+      const secs = legTargetSeconds(leg.file, leg.frames);
+      const rate = legRate(leg.file, leg.frames);
+      const changed = Object.prototype.hasOwnProperty.call(ov, leg.file);
+      return `  ${JSON.stringify(leg.file)}: ${secs.toFixed(2)},` +
+        `${" ".repeat(Math.max(1, 52 - leg.file.length))}// ${rate.toFixed(2)}x${changed ? "  <- changed this session" : ""}`;
+    }).join("\n");
     const out =
       `// lib/timing.ts — TIMING_DEFAULTS\n${scalars}\n\n` +
       `// lib/heroFilm.ts — LEG_SECONDS, wall-clock length per leg\n${legs}`;

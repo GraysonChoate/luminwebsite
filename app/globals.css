@@ -322,8 +322,14 @@ body {
               inset 0 1px 0 rgba(190,220,255,.22);
   transition: border-color .35s ease, background .35s ease, transform .35s ease;
 }
-.hero-brief:hover { border-color: rgba(190,220,255,.8); transform: translateY(-50%) scale(1.03); }
-.hero-brief[style*="translateX(-100%)"]:hover { transform: translateY(-50%) translateX(-100%) scale(1.03); }
+/* ── HOVER NEVER MOVES THE CARD ─────────────────────────────────────────
+   This used to `scale(1.03)` and — worse — re-assert a `translateY(-50%)` that
+   the element did not otherwise have, so a stacked pair jumped half its own
+   height on hover while a row pair sat still. That is exactly why Connect
+   looked right and the others did not: Connect lays out as a ROW, which was the
+   single case carrying `transform: none`. Hover is light only now, which also
+   respects this file's own rule about never animating transform on a brief. */
+.hero-brief:hover { border-color: rgba(190,220,255,.8); }
 .hero-brief-tag {
   font-size: 9.5px; font-weight: 700; letter-spacing: .32em; text-transform: uppercase;
   color: rgba(165,205,255,.8);
@@ -403,14 +409,12 @@ body {
 .hero-brief--hud::before { top: 8px; right: 128px; }
 .hero-brief--hud::after { bottom: 8px; left: 18px; right: 28px; }
 .hero-brief--hud .hero-brief-topline,
-.hero-brief--hud .hero-brief-main,
-.hero-brief--hud .hero-brief-cta {
+.hero-brief--hud .hero-brief-main {
   position: relative;
   z-index: 1;
 }
 .hero-brief--hud:hover {
   border-color: rgba(var(--hud-text-bright),.94);
-  transform: translateY(-50%);
   box-shadow:
     0 0 0 1px rgba(var(--hud-border),.62),
     0 22px 62px -18px rgba(0,0,0,.94),
@@ -418,12 +422,6 @@ body {
     0 0 92px -30px rgba(var(--hud-accent-soft),.52),
     inset 0 1px 0 rgba(225,242,255,.27),
     inset 0 -1px 0 rgba(var(--hud-accent),.24);
-}
-.hero-brief--hud[style*="translateX(-100%)"]:hover {
-  transform: translateY(-50%) translateX(-100%);
-}
-.hero-brief--centered:hover {
-  transform: translate(-50%, -50%);
 }
 .hero-brief--hud[data-suite="pro"]:hover {
   --hud-accent: 38,77,210;
@@ -449,48 +447,14 @@ body {
     linear-gradient(180deg, rgba(39,9,55,.84), rgba(19,5,30,.77));
   border-color: rgba(164,76,199,.96);
 }
-.hero-brief--grouped {
-  gap: 9px;
-  min-height: 0;
-  padding: 12px 13px 11px;
-}
-.hero-brief--grouped:hover {
-  transform: translateY(-50%);
-}
-.hero-brief--grouped[data-layout="row"]:hover {
-  transform: none;
-}
-.hero-brief--grouped .hero-brief-main {
-  grid-template-columns: minmax(0, 1fr) clamp(68px, 22%, 88px);
-  gap: 9px;
-}
-.hero-brief--grouped .hero-brief-media {
-  min-height: 72px;
-  transform: none;
-}
-.hero-brief--grouped .hero-brief-name {
-  font-size: 20px;
-  letter-spacing: .11em;
-}
-.hero-brief--grouped .hero-brief-prop {
-  font-size: 11px;
-  line-height: 1.28;
-}
-.hero-brief--grouped .hero-brief-specs {
-  gap: 3px;
-}
-.hero-brief--grouped .hero-brief-specs span {
-  font-size: 8.6px;
-  letter-spacing: .075em;
-}
-.hero-brief--grouped .hero-brief-cta {
-  padding-top: 7px;
-  font-size: 9px;
-}
+/* No `--grouped` variant. A paired card used to differ from a lone one in
+   width, height, padding, gap, type scale and media size — the same object
+   rendered as two different things. One card now, everywhere. */
 .hero-brief-topline {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  /* the suite mark is the only thing on this row now, and it sits right */
+  justify-content: flex-end;
   gap: 14px;
   min-width: 0;
 }
@@ -498,28 +462,6 @@ body {
   font-size: 9px;
   letter-spacing: .28em;
   color: rgba(var(--hud-text-soft),.76);
-}
-.hero-brief-rail {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: .18em;
-  color: rgba(var(--hud-text-soft),.58);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.hero-brief-rail i {
-  width: 28px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(var(--hud-accent-soft),.34), rgba(var(--hud-text-bright),.9));
-  box-shadow: 0 0 10px rgba(var(--hud-accent),.78);
-}
-.hero-brief-rail strong {
-  color: rgba(var(--hud-text-bright),.96);
-  text-shadow: 0 0 14px rgba(var(--hud-accent),.75);
 }
 .hero-brief-main {
   display: grid;
@@ -622,24 +564,6 @@ body {
 .hero-brief--hud:hover .hero-brief-specs span {
   color: rgba(240,248,255,.96);
 }
-.hero-brief-cta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-top: 1px solid rgba(var(--hud-border),.26);
-  padding-top: 10px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: .2em;
-  color: rgba(var(--hud-text-bright),.9);
-  text-transform: uppercase;
-}
-.hero-brief-cta span {
-  font-size: 16px;
-  line-height: 1;
-  color: rgba(var(--hud-text-soft),.96);
-}
-
 @media (max-width: 640px) {
   .hero-brief--hud {
     width: min(88vw, 360px);
@@ -664,12 +588,6 @@ body {
     align-items: flex-start;
     flex-direction: column;
     gap: 7px;
-  }
-  .hero-brief--grouped .hero-brief-main {
-    grid-template-columns: minmax(0, 1fr) 76px;
-  }
-  .hero-brief--grouped .hero-brief-media {
-    min-height: 74px;
   }
 }
 
@@ -903,13 +821,6 @@ body {
   transform-origin: right center;
   animation: heroBriefPopL .36s .3s cubic-bezier(.2,1.25,.4,1) both;
 }
-.hero-brief--grouped[data-layout="row"] {
-  transform-origin: left top;
-  animation: heroBriefGroupPop .32s .24s cubic-bezier(.2,1.1,.4,1) both;
-}
-.hero-brief--grouped[data-layout="stack"] {
-  animation: heroBriefPopR .36s .3s cubic-bezier(.2,1.25,.4,1) both;
-}
 .hero-brief--centered {
   transform-origin: center;
   animation: heroBriefPopCenter .36s .3s cubic-bezier(.2,1.25,.4,1) both;
@@ -1079,7 +990,6 @@ body {
 }
 .hero-brief--hud .hero-brief-topline { animation: heroBriefContentIn .34s .58s cubic-bezier(.16,.84,.44,1) both; }
 .hero-brief--hud .hero-brief-main    { animation: heroBriefContentIn .34s .66s cubic-bezier(.16,.84,.44,1) both; }
-.hero-brief--hud .hero-brief-cta     { animation: heroBriefContentIn .34s .76s cubic-bezier(.16,.84,.44,1) both; }
 
 /* 7 · CONNECTOR LAST — the stem only draws once there is a panel to dock into.
       Delayed to .66s; it used to fire immediately, which read as the line
@@ -1094,7 +1004,7 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .hero-brief-chrome i, .hero-brief-glass, .hero-brief-scan,
   .hero-brief--hud, .hero-brief--hud .hero-brief-topline,
-  .hero-brief--hud .hero-brief-main, .hero-brief--hud .hero-brief-cta,
+  .hero-brief--hud .hero-brief-main,
   .hero-cue-ring {
     animation: none !important;
     opacity: 1 !important;
@@ -1134,8 +1044,50 @@ body {
 .hero-brief--hud[data-side="r"],
 .hero-brief--hud[data-side="l"],
 .hero-brief--hud[data-side="center"],
-.hero-brief--hud.hero-brief--centered,
-.hero-brief--hud.hero-brief--grouped[data-layout="row"],
-.hero-brief--hud.hero-brief--grouped[data-layout="stack"] {
+.hero-brief--hud.hero-brief--centered {
   animation: heroEdgeIgnite .52s cubic-bezier(.16,.84,.44,1) both;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   HOVER — LIGHT, NEVER MOTION
+   ═══════════════════════════════════════════════════════════════════════════
+   The card does not move on hover. It cannot: its position is an inline
+   transform, and the materialization block above states the rule outright —
+   animating transform on a brief throws it across the screen. The old hover
+   broke that rule and a stacked pair jumped half its own height because of it.
+
+   So hover is expressed the way the panel already expresses everything else:
+   as light. The corner brackets extend and brighten, and a scan re-runs down
+   the glass — the same gesture the brief used to assemble itself, replayed.
+   Both touch only properties the entrance choreography does NOT animate
+   (width/height/border-color/filter on the brackets, a differently-named
+   keyframe on the scan), so the two can never fight over the same declaration. */
+.hero-brief-chrome i {
+  transition:
+    width .26s cubic-bezier(.16,.84,.44,1),
+    height .26s cubic-bezier(.16,.84,.44,1),
+    border-color .26s ease,
+    filter .26s ease;
+}
+.hero-brief--hud:hover .hero-brief-chrome i {
+  width: 24px;
+  height: 24px;
+  border-color: rgba(var(--hud-text-bright), 1);
+  filter: drop-shadow(0 0 11px rgba(var(--hud-accent), 1));
+}
+/* A separate keyframe name, not a re-timed `heroScanSweep`: reusing the name
+   is not guaranteed to restart an animation that has already finished. */
+@keyframes heroScanHover {
+  0%   { top: 0;    opacity: 0; }
+  12%  { opacity: 1; }
+  80%  { opacity: 1; }
+  100% { top: 100%; opacity: 0; }
+}
+.hero-brief--hud:hover .hero-brief-scan {
+  animation: heroScanHover .62s cubic-bezier(.36,0,.5,1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-brief-chrome i { transition: none !important; }
+  .hero-brief--hud:hover .hero-brief-scan { animation: none !important; }
 }

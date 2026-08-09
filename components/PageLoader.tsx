@@ -59,14 +59,48 @@ export default function PageLoader() {
    * help. Deep links start already-lifted.
    */
   const deepLink =
-    typeof window !== "undefined" && /^#(ecosystem|product-|cta|schedule)/.test(window.location.hash);
-  const [done, setDone] = useState(deepLink);
+    typeof window !== "undefined" &&
+    /^#(ecosystem|product-|cta|schedule)/.test(
+      // The hash as it ARRIVED, stashed in <head> — see app/layout.tsx. Reading
+      // `location.hash` here instead is a race: Hero strips the hash once it
+      // has acted on it, and whether that has happened yet depends on effect
+      // ordering rather than on anything meaningful.
+      (window as unknown as { __luminInitialHash?: string }).__luminInitialHash ??
+        window.location.hash,
+    );
+  /**
+   * ALWAYS FALSE INITIALLY — NEVER `deepLink`.
+   *
+   * This is a static export: the HTML is prerendered with `typeof window ===
+   * "undefined"`, so the server always emits the loader. Seeding this from
+   * `deepLink` made the client's first render return `null` instead, and that
+   * mismatch left React holding the server's markup — an orphaned full-screen
+   * #050508 panel at z-[999] that no later state change could remove, because
+   * as far as React was concerned it had already unmounted it.
+   *
+   * The visible result was a permanent black screen on every deep link: the
+   * film parked correctly on the requested stop and played its idle underneath,
+   * and nobody could see any of it. Rendering what the server rendered and
+   * removing it from an effect keeps the two in agreement, and the extra frame
+   * the loader exists for on a deep link is not perceptible.
+   */
+  const [done, setDone] = useState(false);
 
   useEffect(() => {
     if (deepLink) {
       // downstream still needs the signal it waits on
       (window as unknown as { __luminEmergeDone?: boolean }).__luminEmergeDone = true;
       window.dispatchEvent(new Event("lumin:emergeDone"));
+      /* AND THE LOADER HAS TO ACTUALLY LEAVE.
+         This branch used to rely entirely on `useState(deepLink)` having
+         initialised to true. It does not: the site is a STATIC EXPORT, so the
+         HTML is prerendered with `typeof window === "undefined"` — deepLink
+         false, loader present — and hydration keeps that markup. So on every
+         deep link the loader stayed mounted at z-[999], full-screen on
+         #050508, with no timer scheduled in this branch to ever remove it.
+         The film parked correctly on the right stop underneath and nobody
+         could see it. "Back to the gym" landed on a black screen. */
+      setDone(true);
       return;
     }
     const v = videoRef.current;

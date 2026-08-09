@@ -28,7 +28,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           dangerouslySetInnerHTML={{
             __html:
               'if("scrollRestoration" in history)history.scrollRestoration="manual";' +
-              'window.addEventListener("beforeunload",function(){window.scrollTo(0,0)});',
+              'window.addEventListener("beforeunload",function(){window.scrollTo(0,0)});' +
+              // THE ARRIVING HASH, CAPTURED BEFORE ANYTHING CAN CONSUME IT.
+              // `Hero` deliberately strips `#product-<stop>` from the URL once
+              // it has acted on it, so any component reading `location.hash`
+              // later cannot tell a deep link from a normal visit — and
+              // PageLoader has to know, because a deep link must skip the
+              // opening. Reading it here, in <head>, is the only place the
+              // answer is guaranteed to still be true.
+              'window.__luminInitialHash=location.hash;',
           }}
         />
       </head>

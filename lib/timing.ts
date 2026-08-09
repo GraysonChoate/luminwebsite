@@ -42,10 +42,17 @@ export const TIMING_DEFAULTS: Timing = {
   // the handoff into the orb idle is carried by a real fade rather than a cut.
   loaderLiftAt: 2.0,
   loaderFadeMs: 1000,
-  arrivalFadeMs: 170,
-  settleMs: 420,
+  // 50/50: the arrival now reads as a cut that lands rather than a settle, and
+  // the brief arrives with the picture instead of a beat behind it.
+  arrivalFadeMs: 50,
+  settleMs: 50,
   quietMs: 320,
-  sustainMs: 2600,
+  // 2000 is under the ~2500ms a momentum tail can live, so on paper a tail
+  // could now reach it. In practice it cannot: this budget only starts counting
+  // from the first input AFTER a leg ends, and `disarm` skips both timers
+  // entirely when nothing has been heard for longer than a tail lasts — so the
+  // only way to reach it is to keep scrolling deliberately.
+  sustainMs: 2000,
   minPush: 25,
 };
 

@@ -93,13 +93,40 @@ const ROWS = [
 ];
 const BTN = { x: 330, w: 511, cy: 889, h: 71 };
 
-/** Where the scrub PARKS after each answer — not `filled / 5`.
- *  This clip lights rows at 0.050, 0.237, 0.438, 0.637 and 0.787, which is not
- *  an even fifth. Parking on even fifths put stop 4 at 0.80, past onset 5 at
- *  0.787, so the fourth answer lit two rows at once — the "the orange one
- *  activates early" defect. Each stop parks past its own row's onset and short
- *  of the next; the last runs to 1.0 to charge the button, which also makes the
- *  final surge the biggest of the five. */
+/**
+ * Where the scrub PARKS after each answer — not `filled / 5`. Each stop parks
+ * past its own row's onset and short of the next; the last runs to 1.0 to
+ * charge the button, which also makes the final surge the biggest.
+ *
+ * ── THE CLIP LIGHTS FOUR ROWS, NOT FIVE ──────────────────────────────────
+ * This said the clip lights rows at 0.050, 0.237, 0.438, 0.637 and 0.787.
+ * Measured off the strip itself — 241 frames, blue-minus-red averaged over
+ * each row's rect, because the panel is white and mean luma barely moves:
+ *
+ *      row 1   onset 0.033   signal 162     (declared 0.050)
+ *      row 2   onset 0.229   signal 179     (declared 0.237)
+ *      row 3   onset 0.429   signal 109     (declared 0.438)
+ *      row 4   onset 0.629   signal  48     (declared 0.637)
+ *      row 5   —             signal  11     (declared 0.787)
+ *      button  onset 0.946   signal  77
+ *
+ * The first four are right. The fifth is not a row lighting at all: that rect
+ * only picks up row 4's glow bleeding downward, at row 4's onset. Sweeping the
+ * whole panel from cy 620 to 900 finds exactly two events — row 4's glow
+ * (0.62-0.63, fading out by cy 740) and the button charging (0.95-0.97 from
+ * cy 820). Between them, nothing lights, ever.
+ *
+ * So the ART HAS SIX BOXES AND THE CLIP LIGHTS FOUR OF THEM. The form declares
+ * five fields, so the fifth sits on a box that never illuminates — which is the
+ * "tracing isn't staying on the lines" report: there is no line there to stay
+ * on. The sixth box below it never lights either and never had a field.
+ *
+ * The stops below are CORRECT for what the footage actually does and are left
+ * alone: 0.14 / 0.34 / 0.54 clear rows 1-3, 0.71 sits past row 4 and short of
+ * the button, and the fifth answer charges the button. Fixing the mismatch
+ * properly is a content decision — four fields to match the art, or a re-render
+ * that lights five — not a number to nudge here.
+ */
 const STOPS = [0, 0.14, 0.34, 0.54, 0.71, 1.0];
 
 /* ── THE BUILD-UP RUNS FAST ────────────────────────────────────────────────

@@ -37,8 +37,11 @@ export type Timing = {
 
 /** Shipped values. Editing these changes the site; the tuner does not. */
 export const TIMING_DEFAULTS: Timing = {
-  loaderLiftAt: 3.0,
-  loaderFadeMs: 700,
+  // 2.0 + 1.0 = the loader is fully clear at 3.00s, which is the three seconds
+  // originally asked for — the emerge is shorter and the dissolve longer, so
+  // the handoff into the orb idle is carried by a real fade rather than a cut.
+  loaderLiftAt: 2.0,
+  loaderFadeMs: 1000,
   arrivalFadeMs: 170,
   settleMs: 420,
   quietMs: 320,

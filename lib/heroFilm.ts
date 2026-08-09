@@ -445,15 +445,46 @@ const RATE_MIN = 0.25;
  *  a pasted config cannot exceed it either. */
 const RATE_MAX = 4;
 
+/**
+ * SHIPPED WALL-CLOCK LENGTH PER LEG, in seconds. Absent = play at 24fps.
+ *
+ * Dialled by watching the journey, not calculated. The whole film runs 67.9s of
+ * transitions at authored speed and 33.0s at these — a little over half — which
+ * is the pace the sequence was judged to read best at. Nothing is trimmed: every
+ * frame of every leg still plays and every seam still lands on the frame it was
+ * measured at, so `SAFE_HANDOFF_MIN` is unaffected by anything here.
+ *
+ * The resulting rate is shown beside each entry. `connect -> command-asset` is
+ * the fastest at 3.02x and the one to look at first if any leg reads as
+ * fast-forward rather than as a camera move.
+ */
+export const LEG_SECONDS: Record<string, number> = {
+  "00-orb-bridge-to-01-pro-checkin.mp4": 4.0,          // 7.54s natural — 1.89x
+  "01-pro-checkin-to-02-pro-connect.mp4": 3.0,         // 5.79s — 1.93x
+  "02-pro-connect-to-03-pro-command-asset.mp4": 2.0,   // 6.04s — 3.02x  <- fastest
+  "03-pro-command-asset-to-04-pro-academy.mp4": 3.0,   // 6.04s — 2.01x
+  "04-pro-academy-to-05-one-trainer.mp4": 3.0,         // 6.50s — 2.17x
+  "05-one-trainer-to-06-one-companion.mp4": 3.0,       // 6.04s — 2.01x
+  "06-one-companion-to-07-one-station.mp4": 3.0,       // 6.04s — 2.01x
+  "07-one-station-to-08-one-studio.mp4": 4.0,          // 7.04s — 1.76x  <- slowest
+  "08-one-studio-to-09-one-fuel.mp4": 3.0,             // 5.75s — 1.92x
+  "09-one-fuel-to-10-one-mrkt.mp4": 3.0,               // 6.04s — 2.01x
+  "10-one-mrkt-to-orb-descend.mp4": 2.0,               // 5.04s — 2.52x
+};
+
 /** the leg's length if it plays at the authored 24fps — its natural duration */
 export const legNaturalSeconds = (file: string, frames: number) =>
   handoffFrame(file, frames) / FPS;
 
+/** the length this leg is meant to run for, before any tuner override */
+const legShippedSeconds = (file: string, frames: number) =>
+  LEG_SECONDS[file] ?? legNaturalSeconds(file, frames);
+
 /** how long the leg should actually take, honouring any override */
 export const legTargetSeconds = (file: string, frames: number) => {
   const natural = legNaturalSeconds(file, frames);
-  const want = legSecondsOverride(file);
-  if (want === undefined || !(want > 0)) return natural;
+  const want = legSecondsOverride(file) ?? legShippedSeconds(file, frames);
+  if (!(want > 0)) return natural;
   // clamp through the rate so the bound is the same one the player enforces
   return natural / Math.min(RATE_MAX, Math.max(RATE_MIN, natural / want));
 };
@@ -461,8 +492,8 @@ export const legTargetSeconds = (file: string, frames: number) => {
 /** what to set `video.playbackRate` to for this leg. 1 = authored speed. */
 export const legRate = (file: string, frames: number) => {
   const natural = legNaturalSeconds(file, frames);
-  const want = legSecondsOverride(file);
-  if (want === undefined || !(want > 0)) return 1;
+  const want = legSecondsOverride(file) ?? legShippedSeconds(file, frames);
+  if (!(want > 0)) return 1;
   return Math.min(RATE_MAX, Math.max(RATE_MIN, natural / want));
 };
 

@@ -28,6 +28,25 @@ import styles from "./EcosystemNodeHud.module.css";
  * The hit areas are invisible on purpose. The approved ecosystem render already
  * contains the node symbols; drawing our own over them would double them up.
  */
+/**
+ * NODES WHOSE SYMBOL THE CODE MUST DRAW, because the approved render does not.
+ *
+ * Every other node's glowing symbol is baked into the activation-v2 hub art, so
+ * the code draws only an invisible hit area over it (see the note below) — and
+ * drawing our own on top would double it. Companion is the exception: it was
+ * split out of the old Move node AFTER that art was rendered, so there is no
+ * baked symbol at its position. We draw one here, reusing Command Center's
+ * symbol shape in the One suite's violet, per the request.
+ *
+ * The reverse gap is not code-fixable: Command Center's symbol is still baked
+ * into the hub art at its old Pro-side position, and nothing here can remove a
+ * painted pixel. That needs the hub re-rendered — see the message accompanying
+ * this change.
+ */
+const DRAWN_ICON: Record<string, string> = {
+  companion: "/eco/symbols/companion.svg",
+};
+
 export default function EcosystemNodeHud({ active }: { active: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = selectedId ? ECO_PRODUCT_MAP.get(selectedId) ?? null : null;
@@ -91,6 +110,24 @@ export default function EcosystemNodeHud({ active }: { active: boolean }) {
                   // came from the hub, so "back" should return to the hub
                   try { sessionStorage.setItem("lumin:returnTo", "#ecosystem"); } catch { /* private mode */ }
                 }}
+              />
+            ))}
+            {/* ── DRAWN SYMBOLS ─────────────────────────────────────────
+                   Only for nodes the approved render has no baked symbol for
+                   (Companion). Same coordinate space and centre as the hit
+                   area, tinted to the suite accent so it reads as one of the
+                   hub's own nodes rather than a sticker on top of it. */}
+            {ECO_PRODUCTS.filter((p) => DRAWN_ICON[p.id]).map((product) => (
+              <span
+                key={`${product.id}-icon`}
+                className={styles.drawnIcon}
+                style={{
+                  ...product.position,
+                  ["--symbol-url" as string]: `url(${DRAWN_ICON[product.id]})`,
+                }}
+                data-accent={product.accent}
+                data-on={active ? "true" : "false"}
+                aria-hidden="true"
               />
             ))}
             {/* ── NODE NAMES ────────────────────────────────────────────

@@ -1140,6 +1140,30 @@
 }
 
 /* ── NODE NAMES ────────────────────────────────────────────────────────── */
+/* ── A CODE-DRAWN NODE SYMBOL ──────────────────────────────────────────────
+   Only rendered for nodes the approved hub art has no baked symbol for
+   (Companion). Centred on the node position like the hit area, sized to sit in
+   the same visual band as the baked symbols, and glowing in the suite accent so
+   it reads as part of the hub. It cannot perfectly match the baked symbols'
+   holographic animation — it is a static mask with an accent glow — but it
+   gives the node a graphic where there was none. */
+.drawnIcon {
+  position: absolute;
+  translate: -50% -50%;
+  width: clamp(34px, 2.9vw, 54px);
+  aspect-ratio: 1;
+  pointer-events: none;
+  background: linear-gradient(135deg, #ffffff, color-mix(in srgb, var(--icon-accent) 74%, white 26%));
+  -webkit-mask: var(--symbol-url) center / contain no-repeat;
+  mask: var(--symbol-url) center / contain no-repeat;
+  filter: drop-shadow(0 0 6px var(--icon-accent)) drop-shadow(0 0 16px var(--icon-accent));
+  opacity: 0;
+  transition: opacity .5s ease;
+}
+.drawnIcon[data-accent="violet"] { --icon-accent: rgba(150, 74, 190, 0.95); }
+.drawnIcon[data-accent="blue"]   { --icon-accent: rgba(82, 112, 255, 0.95); }
+.drawnIcon[data-on="true"] { opacity: .92; transition-delay: .5s; }
+
 .nodeLabel {
   position: absolute;
   /* lifted clear of the node symbol already drawn into the approved render —

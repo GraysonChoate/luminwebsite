@@ -367,6 +367,49 @@ export const HANDOFF_FRAME: Record<string, number | null> = {
   // Left alone: that section is out of scope.
 };
 
+/**
+ * THE EARLIEST FRAME A LEG CAN HAND OVER ON WITHOUT A VISIBLE JUMP.
+ *
+ * `HANDOFF_FRAME` above says where a leg SHOULD end. This says how far it can
+ * be pulled in before the cut stops working — which is a different question,
+ * and the one anyone shortening the journey actually needs answered. Ending a
+ * leg early does not just shorten it: the picture cuts straight into the
+ * destination's idle loop, so the last frame played has to already look like
+ * that idle.
+ *
+ * Measured per leg as mean luma difference against the destination idle's first
+ * frame, at 160x90, and taking the earliest frame under the SEAM LEDGER's 3%
+ * (7.65/255) bound. The headroom is far smaller than the clip lengths suggest —
+ * mostly 0.3-0.6s, because most of what looks like spare footage at the end of
+ * a transition is the frozen tail that `HANDOFF_FRAME` already excludes.
+ *
+ * The opening is the extreme case and the one worth knowing: it can come in
+ * from 7.54s to 7.21s and no further. Cutting it at 4.00s — where the orb
+ * bridge ends and the walk-in begins, which LOOKS like a natural seam — scores
+ * 33.6%, because the film is still inside the light tunnel and the idle is a
+ * man standing at a reception desk.
+ *
+ * CAVEAT, and it is the repo's own: these are WHOLE-FRAME numbers, and commit
+ * 768d836 records whole-frame measurement misreading three transitions because
+ * a person turning their head is a small fraction of a wide shot. Treat these
+ * as a guard rail, not a verdict — `command-asset` never scores under 3% by
+ * this metric (best 7.72) yet is a shipped, approved handoff.
+ */
+export const SAFE_HANDOFF_MIN: Record<string, number> = {
+  "00-orb-bridge-to-01-pro-checkin.mp4": 173,          // 7.21s (current 7.54s)
+  "01-pro-checkin-to-02-pro-connect.mp4": 133,         // 5.54s (current 5.79s)
+  "02-pro-connect-to-03-pro-command-asset.mp4": 144,   // never under 3% — plays to the end
+  "03-pro-command-asset-to-04-pro-academy.mp4": 118,   // 4.92s (current 6.04s) — most headroom
+  "04-pro-academy-to-05-one-trainer.mp4": 147,         // 6.13s (current 6.50s)
+  "05-one-trainer-to-06-one-companion.mp4": 135,       // 5.63s (current 6.04s)
+  "06-one-companion-to-07-one-station.mp4": 130,       // 5.42s (current 6.04s)
+  "07-one-station-to-08-one-studio.mp4": 157,          // 6.54s (current 7.04s)
+  "08-one-studio-to-09-one-fuel.mp4": 126,             // 5.25s (current 5.75s)
+  "09-one-fuel-to-10-one-mrkt.mp4": 136,               // 5.67s (current 6.04s)
+  // The exit clip hands to the ecosystem's own descent, not to an idle here,
+  // so it has no bound of this kind and is deliberately absent.
+};
+
 /** the frame a transition should hand over on — its dead tail, or its end.
  *  A runtime override from the `?tune` panel wins over the table above; with the
  *  panel untouched this is exactly `HANDOFF_FRAME[file] ?? frames`. */

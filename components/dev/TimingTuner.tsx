@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { STOPS, EXIT_CLIP, FPS, handoffFrame } from "@/lib/heroFilm";
+import { STOPS, EXIT_CLIP, FPS, handoffFrame, SAFE_HANDOFF_MIN } from "@/lib/heroFilm";
 import {
   TIMING_DEFAULTS, allHandoffOverrides, isOverridden, isTuning,
   resetTiming, setHandoff, setTiming, subscribeTiming, timing, type Timing,
@@ -176,7 +176,7 @@ export default function TimingTuner() {
           border-radius:5px;padding:3px 5px;font:inherit;text-align:right;}
         #lumin-tuner input[type=number]:focus{outline:none;border-color:#5270FF;}
         #lumin-tuner input.ovr{border-color:#5270FF;color:#a9baff;}
-        #lumin-tuner .u{color:#6b7288;width:20px;font-size:10px;}
+        #lumin-tuner .u{color:#6b7288;width:52px;font-size:9.5px;text-align:right;}
         #lumin-tuner .jump{display:flex;flex-wrap:wrap;gap:3px;}
         #lumin-tuner .jump button{background:#141827;color:#c3c9da;border:1px solid #2a3049;border-radius:4px;
           padding:3px 6px;font:inherit;font-size:10px;cursor:pointer;}
@@ -237,30 +237,39 @@ export default function TimingTuner() {
 
       <div className="grp"><b>3 · Travelling</b> <em>seconds · blank = default</em></div>
       <div className="note">
-        How much of each transition plays before it hands to the next stop&apos;s
-        idle. Grey number is the clip&apos;s full length — the ceiling.
+        How much of each transition plays before it cuts to the next stop&apos;s
+        idle. Grey is the SAFE RANGE: go below it and the last frame no longer
+        matches the idle, so the cut shows. Values are clamped to it.
       </div>
       {LEGS.map((leg, i) => {
         const cur = handoffFrame(leg.file, leg.frames);
         const isOvr = Object.prototype.hasOwnProperty.call(overrides, leg.file);
         const maxS = leg.frames / FPS;
+        // A leg cannot simply be shortened: ending early cuts straight into the
+        // destination's idle, so the last frame played has to already look like
+        // it. Clamping here is the difference between a tuner and a trap.
+        const safeF = SAFE_HANDOFF_MIN[leg.file] ?? 1;
+        const minS = safeF / FPS;
         return (
-          <label key={leg.file} title={`${leg.file} — max ${maxS.toFixed(2)}s (${leg.frames}f)`}>
+          <label
+            key={leg.file}
+            title={`${leg.file}\nsafe range ${minS.toFixed(2)}–${maxS.toFixed(2)}s (${safeF}–${leg.frames}f)\nbelow ${minS.toFixed(2)}s the cut into the next idle becomes visible`}
+          >
             <span><i className="n">{i + 1}</i>{leg.label}</span>
             <input
               className={isOvr ? "ovr" : ""}
-              type="number" step={0.05} min={0.1} max={maxS} onWheel={noSpin}
+              type="number" step={0.05} min={minS} max={maxS} onWheel={noSpin}
               value={(cur / FPS).toFixed(2)}
               onChange={(e) => {
                 if (e.target.value === "") { setHandoff(leg.file, undefined); return; }
                 const s = parseFloat(e.target.value);
                 if (isNaN(s)) return;
-                const f = Math.max(1, Math.min(leg.frames, Math.round(s * FPS)));
+                const f = Math.max(safeF, Math.min(leg.frames, Math.round(s * FPS)));
                 // landing on the clip's own end IS "play to the end"
                 setHandoff(leg.file, f >= leg.frames ? null : f);
               }}
             />
-            <b className="u">{maxS.toFixed(1)}</b>
+            <b className="u">{minS.toFixed(1)}–{maxS.toFixed(1)}</b>
           </label>
         );
       })}

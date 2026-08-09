@@ -149,9 +149,9 @@ const LOCK_CEILING_MS = 9000;
  *  Buttons replace that: an explicit way forward and an explicit way back.
  *  LEFT is "go back" and RIGHT is "continue" per direction given. */
 const BACK_LABEL = "Go back";
-const FORWARD_LABEL = "Continue journey";
-/** the embedded link that appears once the orb is at rest in the floor */
-const SUITES_LABEL = "Activate ecosystem";
+/** Was "Continue journey". The hub is the end of the journey now, so the one
+ *  thing forward from here is the ask — and it goes straight to the form. */
+const FORWARD_LABEL = "Book a demo";
 
 const SCROLL_KEYS = new Set([
   "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " ", "Spacebar",
@@ -438,7 +438,14 @@ export default function EcosystemSequence() {
         onComplete: () => {
           travellingRef.current = false;
           descentDoneRef.current = true;
-          setSuites(true);                       // orb is down — offer the button
+          /* THE ECOSYSTEM ACTIVATES ITSELF.
+             This used to stop here and wait on an "Activate ecosystem" button.
+             The button was the only thing standing between the orb landing and
+             the hub lighting, and it asked the visitor to request something the
+             journey was already delivering — a dead stop at the exact moment the
+             sequence had earned its payoff. The gated activation still runs in
+             full, unskippable, exactly as before; nothing now has to ask for it. */
+          activate();
         },
       });
     }
@@ -460,33 +467,26 @@ export default function EcosystemSequence() {
      *  fully inside the void — from there it drives to the Launchpad. */
     function goForward() {
       if (travellingRef.current) return;
+      /* BOOK A DEMO GOES TO THE FORM, like every other CTA on the site.
+         This is the same jump the nav's button makes, so the promise the label
+         makes is the thing that happens. Note what it costs: the white-void
+         beat between here and the Launchpad is SKIPPED on this path. That beat
+         is still reachable by scrolling on from the hub — it is only this
+         button that now bypasses it, because a visitor who asks for a demo
+         should get the form and not another transition. */
       exitingRef.current = true;
-      travellingRef.current = true;
       setCue(false);
-      const voidEl = document.querySelector<HTMLElement>('[aria-label="The white void"]');
-      const here = window.scrollY;
-      // land past the mapping transition, i.e. fully in the void
-      const target = voidEl
-        ? Math.round(voidEl.offsetTop + (voidEl.offsetHeight - window.innerHeight) * VOID_MAPPING_END)
-        : Math.round(section.offsetTop + section.offsetHeight - window.innerHeight);
-      const from = { y: here };
-      gsap.to(from, {
-        y: target,
-        duration: TRANSITION_S,
-        ease: "none",
-        onUpdate: () => {
-          getLenis()?.stop();
-          pinnedTo = Math.round(from.y);
-          window.scrollTo(0, pinnedTo);
-          ScrollTrigger.update();
-        },
-        onComplete: () => {
-          travellingRef.current = false;
-          heldRef.current = false;
-          releaseScroll();               // scroll belongs to the void now
-        },
-      });
+      releaseScroll();
+      window.dispatchEvent(new CustomEvent("lumin:releaseGates"));
+      window.dispatchEvent(new CustomEvent("lumin:jumpTo", { detail: "cta" }));
     }
+
+    /* The cinematic hand-off into the void that used to live here is gone with
+       the button that called it. NOTE THE CONSEQUENCE: the white-void beat
+       between the hub and the Launchpad is no longer reachable from this
+       section, because the hub holds scroll until a control is pressed and the
+       only forward control now jumps straight to the form. Restoring it means
+       giving the hub a second exit, not reviving this function. */
 
     /** GO BACK — LEAVE the ecosystem, upward, into the gym above it.
      *
@@ -531,15 +531,38 @@ export default function EcosystemSequence() {
           paintStage();              // drives the strip AND fades the hub out
         },
         onComplete: () => {
-          travellingRef.current = false;
-          // Back to BEFORE activation. The descent stays "done" so the fall
-          // does not replay, and the hologram is dropped so paintIdle relights
-          // it cleanly the next time the gate fires.
+          /* AND THEN ACTUALLY LEAVE.
+             This used to stop here — powered down, still inside the section,
+             waiting on the "Activate ecosystem" button to come back. With that
+             button gone the visitor would have been stranded on a dead hub with
+             no control at all, which is the state this section's own comment
+             says the button was there to avoid. It never did what it said
+             either: the comment describes landing a viewport ABOVE the section
+             so the film re-engages, and the code stopped at the gate frame.
+             It does that now. The power-down still plays in full — you watched
+             it come up, you watch it go down — and then it keeps going, up and
+             out, and the film takes the screen back. */
           activatedRef.current = false;
           settledRef.current = false;
           idleLitRef.current = false;
-          descentDoneRef.current = true;
-          setSuites(true);           // offer "Activate ecosystem" again
+          descentDoneRef.current = false;   // re-arm: the descent runs again on return
+          const out = Math.max(0, Math.round(section.offsetTop - window.innerHeight));
+          gsap.to(from, {
+            y: out,
+            duration: 0.85,
+            ease: "power2.inOut",
+            onUpdate: () => {
+              getLenis()?.stop();
+              pinnedTo = Math.round(from.y);
+              window.scrollTo(0, pinnedTo);
+              ScrollTrigger.update();
+            },
+            onComplete: () => {
+              travellingRef.current = false;
+              heldRef.current = false;
+              releaseScroll();          // the film owns the page again
+            },
+          });
         },
       });
     }
@@ -1064,26 +1087,10 @@ export default function EcosystemSequence() {
           </button>
         </div>
 
-        {/* "Product Suites" — the embedded link that sits on the plate once the
-            orb is at rest in the floor, before the activation is fired. */}
-        {/* DEAD CENTRE of the screen. It was lifted well above centre, which
-            reads as off on a big window where there is more room above it. */}
-        <div
-          className="absolute inset-0 z-[3] flex items-center justify-center"
-          style={{
-            opacity: suitesOn ? 1 : 0,
-            pointerEvents: suitesOn ? "auto" : "none",
-            transition: "opacity 0.7s ease",
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => navRef.current?.activate()}
-            className="eco-activate"
-          >
-            {SUITES_LABEL}
-          </button>
-        </div>
+        {/* No "Activate ecosystem" button. The orb landing IS the trigger now —
+            see the descent's onComplete. `suitesOn` is kept as internal state
+            because several beats still read "are we before the activation?",
+            but nothing renders from it any more. */}
       </div>
     </section>
     </>

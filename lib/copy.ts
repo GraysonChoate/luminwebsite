@@ -9,13 +9,14 @@ export const NAV = {
   // the header should only offer the few exits that matter.
   items: [
     // "#home" is special-cased in NavPill: it restarts the whole experience.
+    // Two tabs and one CTA. "Contact" and "Schedule" both pointed at the same
+    // place the CTA does — the Launchpad form — so the header offered the same
+    // destination three times over.
     { label: "Home", anchor: "#home" },
     { label: "Products", anchor: "#ecosystem" },
-    { label: "Contact", anchor: "#cta" },
-    { label: "Schedule", anchor: "#schedule" },
   ],
   // "For You" (#for-you) removed with the Business Type Selector — restore both together.
-  cta1: "Book Demo",
+  cta1: "Book a demo",
   cta2: "Let's Talk",
 };
 

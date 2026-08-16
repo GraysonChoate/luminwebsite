@@ -105,8 +105,8 @@ export const TIMING_DEFAULTS: Timing = {
   ecoActivationTrimStart: 5,
   ecoHoldMs: 50,
   ecoCueDelayMs: 300,
-  voidScrubPxPerSec: 300,
-  postSubmitRate: 1,
+  voidScrubPxPerSec: 200,
+  postSubmitRate: 2,
 };
 
 /**

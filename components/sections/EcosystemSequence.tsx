@@ -160,6 +160,36 @@ const SCROLL_KEYS = new Set([
 
 const c01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
+/**
+ * SKIP THE FROZEN FRAMES AT THE DESCENT→ACTIVATION JOIN.
+ *
+ * The approved descent footage ends with the orb settled and motionless for a
+ * stretch, and the activation opens with the hub static before it builds —
+ * together a ~1.5s dead beat that reads as a pause between the orb landing and
+ * the hub powering up. This remaps the DISPLAYED frame so those frozen frames
+ * are skipped: the descent half shows [0 .. last-trimEnd] and the activation
+ * half shows [first+trimStart .. end], with the still frames between them
+ * dropped. Only the picture is remapped — the scroll tween, the scrub lock and
+ * GATE_AT/BAND_END are all untouched, so nothing about the section's motion or
+ * capture changes. Input is a 0..1 progress across the whole 290-frame strip.
+ */
+const DESC_LAST = DESCENT_FRAMES - 1;          // 144, last descent frame
+function remapFrames(prog: number): number {
+  const raw = prog * LAST;
+  const trimEnd = c01(timing().ecoDescentTrimEnd / DESC_LAST) * DESC_LAST;
+  const trimStart = Math.max(0, timing().ecoActivationTrimStart);
+  let shown: number;
+  if (raw <= DESC_LAST) {
+    // descent: compress [0..144] into [0..144-trimEnd]
+    shown = raw * ((DESC_LAST - trimEnd) / DESC_LAST);
+  } else {
+    // activation: compress [145..LAST] into [145+trimStart..LAST]
+    const aStart = DESCENT_FRAMES + trimStart;
+    shown = aStart + (raw - DESCENT_FRAMES) * ((LAST - aStart) / (LAST - DESCENT_FRAMES));
+  }
+  return c01(shown / LAST);
+}
+
 export default function EcosystemSequence() {
   const sectionRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -797,7 +827,7 @@ export default function EcosystemSequence() {
         scrub: 0.6,
         onUpdate: (self) => {
           const p = self.progress;
-          frameProgress.current = c01(p / BAND_END);
+          frameProgress.current = remapFrames(c01(p / BAND_END));
           paintIdle(p);
           // The cue belongs to the dwell only — not while they're scrubbing
           // back through the activation, and not once they've acted on it.

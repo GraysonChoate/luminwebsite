@@ -42,6 +42,18 @@ export type Timing = {
   ecoDescentS: number;
   /** the gated activation: the hub powering up, unskippable */
   ecoActivationS: number;
+  /**
+   * Frames trimmed off the END of the descent — the stretch where the orb has
+   * already landed and is sitting still. The approved descent footage settles
+   * ~28 frames before its end; most of that is the orb decelerating (which
+   * should stay), but the last stretch is frozen. Trimming it is what removes
+   * the "pause between the orb falling and the hub powering up." Skipped from
+   * DISPLAY only — the scroll, the lock and the gate math are untouched.
+   */
+  ecoDescentTrimEnd: number;
+  /** frames trimmed off the START of the activation — the hub sitting static
+   *  before it begins to build. The other half of that same pause. */
+  ecoActivationTrimStart: number;
   /** hold after the activation lands, so the release is not abrupt */
   ecoHoldMs: number;
   /** then the nodes light and the page is handed back */
@@ -71,6 +83,12 @@ export const TIMING_DEFAULTS: Timing = {
   // either and the strip stops scrubbing at its native rate.
   ecoDescentS: 6.0417,
   ecoActivationS: 6.0417,
+  // Measured: the descent's last ~8 frames and the activation's first ~5 are
+  // frozen. These defaults drop that dead beat while keeping the orb's landing
+  // deceleration. Dial in the preview — too high and the orb slams / the hub
+  // jumps; too low and the pause returns.
+  ecoDescentTrimEnd: 8,
+  ecoActivationTrimStart: 5,
   ecoHoldMs: 700,
   ecoCueDelayMs: 900,
 };

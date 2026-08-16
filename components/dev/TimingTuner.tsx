@@ -68,11 +68,14 @@ const GESTURE: Scalar[] = [
   { key: "sustainMs", label: "…or unbroken input for", hint: "escape hatch for someone who never pauses", step: 100, unit: "ms" },
   { key: "minPush", label: "Push that counts", hint: "once armed, this much scroll steps one scene", step: 5, unit: "px" },
 ];
+
 const ECOSYSTEM: Scalar[] = [
   { key: "ecoDescentS", label: "Orb falls for", hint: "the descent — the orb dropping to the floor", step: 0.25, unit: "s" },
-  { key: "ecoActivationS", label: "Hub powers up over", hint: "the gated activation; unskippable by design", step: 0.25, unit: "s" },
-  { key: "ecoHoldMs", label: "Then holds", hint: "a beat after the activation lands, so the release is not abrupt", step: 50, unit: "ms" },
-  { key: "ecoCueDelayMs", label: "Nodes light after", hint: "the nodes appear and the page is handed back to scroll", step: 50, unit: "ms" },
+  { key: "ecoActivationS", label: "Hub powers up over", hint: "the gated activation, straight after the fall; unskippable by design", step: 0.25, unit: "s" },
+  { key: "ecoDescentTrimEnd", label: "Trim orb-settle", hint: "frames dropped where the landed orb sits still — raise to kill the pause, lower to keep the settle", step: 1, unit: "fr" },
+  { key: "ecoActivationTrimStart", label: "Trim hub-static", hint: "frames dropped where the hub sits still before powering up", step: 1, unit: "fr" },
+  { key: "ecoHoldMs", label: "Then holds", hint: "after the hub finishes: a still beat before the page is handed back, so the ending does not snap", step: 50, unit: "ms" },
+  { key: "ecoCueDelayMs", label: "Nodes light after", hint: "after that hold: the delay before the clickable product nodes fade in and scroll is returned", step: 50, unit: "ms" },
 ];
 const ARRIVAL: Scalar[] = [
   { key: "arrivalFadeMs", label: "Idle ramps in", hint: "the transition settling into the stop's loop", step: 10, unit: "ms" },
@@ -304,21 +307,44 @@ export default function TimingTuner() {
         </label>
       ))}
 
-      <div className="grp"><b>5 · The ecosystem</b> <em>after the last stop</em></div>
-      <div className="note">
-        One unbroken run now — the orb landing fires the activation itself, and
-        when the nodes light the page is handed back so scrolling on carries
-        into the void. Total {(
-          t.ecoDescentS + t.ecoActivationS + (t.ecoHoldMs + t.ecoCueDelayMs) / 1000
-        ).toFixed(2)}s from the orb starting to fall.
-      </div>
-      {ECOSYSTEM.map((s) => (
-        <label key={s.key} title={s.hint}>
-          <span>{s.label}</span>
-          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
-          <b className="u">{s.unit}</b>
-        </label>
-      ))}
+      {(() => {
+        // The film clip that carries market → the orb (LEG_SECONDS, not the
+        // timing store), surfaced here as the first beat of the ending run.
+        const exitFile = EXIT_CLIP.file;
+        const exitSecs = legTargetSeconds(exitFile, EXIT_CLIP.frames);
+        const total = exitSecs + t.ecoDescentS + t.ecoActivationS + (t.ecoHoldMs + t.ecoCueDelayMs) / 1000;
+        return (
+          <>
+            <div className="grp"><b>5 · The ending</b> <em>market → the lit hub, one run</em></div>
+            <div className="note">
+              One continuous move: the orb travels in from the market scene,
+              falls, and the hub powers up straight after — no press, no pause.
+              Then a hold, the nodes light, and scroll is handed back.
+              Total <b>{total.toFixed(2)}s</b> from leaving the market.
+            </div>
+            <label title={`${exitFile}\nthe film clip that carries market → the orb, before the fall`}>
+              <span>Orb arrives (from market)</span>
+              <input
+                type="number" step={0.05} min={0.1} onWheel={noSpin}
+                value={exitSecs.toFixed(2)}
+                onChange={(e) => {
+                  if (e.target.value === "") { setLegSeconds(exitFile, undefined); return; }
+                  const v = parseFloat(e.target.value);
+                  if (!isNaN(v) && v > 0) setLegSeconds(exitFile, v);
+                }}
+              />
+              <b className="u">s</b>
+            </label>
+            {ECOSYSTEM.map((s) => (
+              <label key={s.key} title={s.hint}>
+                <span>{s.label}</span>
+                {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+                <b className="u">{s.unit}</b>
+              </label>
+            ))}
+          </>
+        );
+      })()}
 
       <div className="rd">
         at <b style={{ color: "#5270FF" }}>{stopName}</b>

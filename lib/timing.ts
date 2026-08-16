@@ -58,6 +58,20 @@ export type Timing = {
   ecoHoldMs: number;
   /** then the nodes light and the page is handed back */
   ecoCueDelayMs: number;
+
+  /* ── ECOSYSTEM → CONTACT: the white void ──────────────────────────────
+     Unlike the ending, the void is SCROLL-paced on purpose — it carries five
+     lines of copy the visitor reads at their own pace, so it is not auto-played.
+     Its "timing" is therefore a speed cap, not a duration: how fast the strip
+     is allowed to scrub however hard you push. */
+  /** ceiling on the void's scrub speed, px of scroll per second */
+  voidScrubPxPerSec: number;
+
+  /* ── AFTER SUBMIT: the launch → orbit film ────────────────────────────
+     A 31s clip retimed by internal speed bands (see BANDS in LaunchpadCTA).
+     This multiplies every band at once — the whole post-submit sequence's
+     tempo in one number. 1 = the authored band rates; 2 = twice as fast. */
+  postSubmitRate: number;
 };
 
 /** Shipped values. Editing these changes the site; the tuner does not. */
@@ -79,18 +93,20 @@ export const TIMING_DEFAULTS: Timing = {
   // only way to reach it is to keep scrolling deliberately.
   sustainMs: 2000,
   minPush: 25,
-  // 6.0417 is 145 frames at 24fps — the authored length of both clips. Change
-  // either and the strip stops scrubbing at its native rate.
-  ecoDescentS: 6.0417,
-  ecoActivationS: 6.0417,
+  // Dialled fast: the authored 24fps length of each strip is 6.0417s (145
+  // frames); these run them well above native, which is the intended pace.
+  ecoDescentS: 2,
+  ecoActivationS: 3,
   // Measured: the descent's last ~8 frames and the activation's first ~5 are
   // frozen. These defaults drop that dead beat while keeping the orb's landing
   // deceleration. Dial in the preview — too high and the orb slams / the hub
   // jumps; too low and the pause returns.
   ecoDescentTrimEnd: 8,
   ecoActivationTrimStart: 5,
-  ecoHoldMs: 700,
-  ecoCueDelayMs: 900,
+  ecoHoldMs: 50,
+  ecoCueDelayMs: 300,
+  voidScrubPxPerSec: 300,
+  postSubmitRate: 1,
 };
 
 /**

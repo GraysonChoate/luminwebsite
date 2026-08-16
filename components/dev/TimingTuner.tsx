@@ -81,6 +81,12 @@ const ARRIVAL: Scalar[] = [
   { key: "arrivalFadeMs", label: "Idle ramps in", hint: "the transition settling into the stop's loop", step: 10, unit: "ms" },
   { key: "settleMs", label: "Then brief appears", hint: "the product card, after the picture has come to rest", step: 20, unit: "ms" },
 ];
+const VOID: Scalar[] = [
+  { key: "voidScrubPxPerSec", label: "Scrub speed", hint: "how fast the void can move, px of scroll per second — the whole ecosystem→contact flythrough is scroll-paced so you read the copy; this is its ceiling", step: 25, unit: "px/s" },
+];
+const POSTSUBMIT: Scalar[] = [
+  { key: "postSubmitRate", label: "Sequence speed", hint: "multiplies the whole launch→orbit film's tempo; 1 = authored, 2 = twice as fast", step: 0.1, unit: "×" },
+];
 
 export default function TimingTuner() {
   // Read the flag in an effect, never during render: the server has no URL and
@@ -345,6 +351,33 @@ export default function TimingTuner() {
           </>
         );
       })()}
+
+      <div className="grp"><b>6 · Ecosystem → Contact</b> <em>the white void</em></div>
+      <div className="note">
+        One continuous scroll from the lit hub to the form — no gate. It is
+        scroll-paced, not auto-played, because five lines of copy read past on
+        the way; this caps how fast it can move.
+      </div>
+      {VOID.map((s) => (
+        <label key={s.key} title={s.hint}>
+          <span>{s.label}</span>
+          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+          <b className="u">{s.unit}</b>
+        </label>
+      ))}
+
+      <div className="grp"><b>7 · After submit</b> <em>launch → orbit</em></div>
+      <div className="note">
+        The 31s launch film plays itself once the form is sent. One knob scales
+        its whole tempo; the internal speed bands keep their shape.
+      </div>
+      {POSTSUBMIT.map((s) => (
+        <label key={s.key} title={s.hint}>
+          <span>{s.label}</span>
+          {num(t[s.key], (n) => setTiming({ [s.key]: n } as Partial<Timing>), s.step)}
+          <b className="u">{s.unit}</b>
+        </label>
+      ))}
 
       <div className="rd">
         at <b style={{ color: "#5270FF" }}>{stopName}</b>

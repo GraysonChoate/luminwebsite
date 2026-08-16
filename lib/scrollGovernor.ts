@@ -36,8 +36,9 @@ export function createScrollGovernor({
   section, maxPxPerSec = 460, keyStep = 420, paused,
 }: {
   section: HTMLElement;
-  /** the ceiling. The film cannot advance faster than this, ever. */
-  maxPxPerSec?: number;
+  /** the ceiling. The film cannot advance faster than this, ever.
+   *  A function is read every frame, so the cap can be tuned live. */
+  maxPxPerSec?: number | (() => number);
   /** how far one arrow press or spacebar asks to travel */
   keyStep?: number;
   /** e.g. while a catch is holding — the governor stands down and adds nothing */
@@ -93,7 +94,8 @@ export function createScrollGovernor({
     }
     if (Math.abs(pending) < 0.5) { pending = 0; return; }
 
-    const step = Math.sign(pending) * Math.min(Math.abs(pending), maxPxPerSec * dt);
+    const cap = typeof maxPxPerSec === "function" ? maxPxPerSec() : maxPxPerSec;
+    const step = Math.sign(pending) * Math.min(Math.abs(pending), cap * dt);
     pending -= step;
 
     const y = window.scrollY + step;

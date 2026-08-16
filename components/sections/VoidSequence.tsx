@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { gsap, ScrollTrigger } from "@/lib/motion";
 import FrameScrubber from "@/components/ui/FrameScrubber";
 import { createScrollGovernor } from "@/lib/scrollGovernor";
+import { timing } from "@/lib/timing";
 
 /**
  * The White Void — the last scrollable section of the site.
@@ -222,7 +223,7 @@ export default function VoidSequence() {
       //    advances at its own tempo however hard you swipe, so each line has
       //    time to grow, arrive and fly past without the page ever grabbing
       //    you. Slower than the journey — this is reading, not watching.
-      governor = createScrollGovernor({ section, maxPxPerSec: 300, keyStep: 320 });
+      governor = createScrollGovernor({ section, maxPxPerSec: () => timing().voidScrubPxPerSec, keyStep: 320 });
 
       // 3. arrival — scroll's last job on this site. Hand off to the CTA.
       ScrollTrigger.create({

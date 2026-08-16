@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getLenis } from "@/components/SmoothScroll";
 import FrameScrubber from "@/components/ui/FrameScrubber";
 import { ECO_PRODUCTS } from "@/lib/ecoProducts";
+import { timing } from "@/lib/timing";
 
 /**
  * The Launchpad CTA — the terminal state. Scroll's lifecycle ENDS here.
@@ -371,7 +372,10 @@ export default function LaunchpadCTA() {
     let raf = 0;
     const tick = () => {
       const v = filmRef.current;
-      if (v) v.playbackRate = rateAt(v.currentTime);
+      // rateAt() is the authored band rate; timing().postSubmitRate scales the
+      // whole sequence's tempo live from the tuner. Clamped so a stray value
+      // cannot stall the film (0) or blow past what a decoder will play.
+      if (v) v.playbackRate = Math.max(0.25, Math.min(4, rateAt(v.currentTime) * timing().postSubmitRate));
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

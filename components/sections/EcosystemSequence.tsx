@@ -137,8 +137,6 @@ const DESCENT_S = 6.0417;
  *  "Activate ecosystem" waits, then the gated activation, then the lit hub and
  *  its two controls. `DESCENT_STEPS`, `stepDescent` and the gesture arm/re-arm
  *  timing are gone; the descent now uses the same timed tween as `fireGate`. */
-/** the void's mapping transition occupies its first 134 of 585 frames */
-const VOID_MAPPING_END = 134 / 585;
 /** the eco→void transition's authored length, played not scrubbed */
 const TRANSITION_S = 5.6;
 /** the lock can never outlive this, whatever else happens */
